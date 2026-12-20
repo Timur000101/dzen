@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "8a2a62bc87125232183229e7ee453881",
+    "identityHash": "e1f0f96ec8b7934ce183b2500f34f3f5",
     "entities": [
       {
-        "tableName": "hour_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `hour` INTEGER NOT NULL, `category` TEXT NOT NULL, PRIMARY KEY(`date`, `hour`))",
+        "tableName": "days",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `phoneFreeMorning` INTEGER NOT NULL, `p1` TEXT NOT NULL, `p2` TEXT NOT NULL, `p3` TEXT NOT NULL, `p1Done` INTEGER NOT NULL, `p2Done` INTEGER NOT NULL, `p3Done` INTEGER NOT NULL, `break1` TEXT NOT NULL, `break2` TEXT NOT NULL, `break1Done` INTEGER NOT NULL, `break2Done` INTEGER NOT NULL, `twoMinuteCount` INTEGER NOT NULL, `resetPhysical` INTEGER NOT NULL, `resetDump` INTEGER NOT NULL, `dumpText` TEXT NOT NULL, `screensOff` INTEGER NOT NULL, `quietApproval` TEXT NOT NULL, PRIMARY KEY(`date`))",
         "fields": [
           {
             "fieldPath": "date",
@@ -15,73 +15,106 @@
             "notNull": true
           },
           {
-            "fieldPath": "hour",
-            "columnName": "hour",
+            "fieldPath": "phoneFreeMorning",
+            "columnName": "phoneFreeMorning",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "category",
-            "columnName": "category",
-            "affinity": "TEXT",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "date",
-            "hour"
-          ]
-        },
-        "indices": [],
-        "foreignKeys": []
-      },
-      {
-        "tableName": "daily_reviews",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `intention` TEXT NOT NULL, `plannedMinutes` INTEGER NOT NULL, `actualText` TEXT NOT NULL, `actualMinutes` INTEGER NOT NULL, `gap` TEXT NOT NULL, `reviewedAt` INTEGER, PRIMARY KEY(`date`))",
-        "fields": [
-          {
-            "fieldPath": "date",
-            "columnName": "date",
+            "fieldPath": "p1",
+            "columnName": "p1",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "intention",
-            "columnName": "intention",
+            "fieldPath": "p2",
+            "columnName": "p2",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "plannedMinutes",
-            "columnName": "plannedMinutes",
+            "fieldPath": "p3",
+            "columnName": "p3",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "p1Done",
+            "columnName": "p1Done",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "actualText",
-            "columnName": "actualText",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "actualMinutes",
-            "columnName": "actualMinutes",
+            "fieldPath": "p2Done",
+            "columnName": "p2Done",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
-            "fieldPath": "gap",
-            "columnName": "gap",
+            "fieldPath": "p3Done",
+            "columnName": "p3Done",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "break1",
+            "columnName": "break1",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "reviewedAt",
-            "columnName": "reviewedAt",
+            "fieldPath": "break2",
+            "columnName": "break2",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "break1Done",
+            "columnName": "break1Done",
             "affinity": "INTEGER",
-            "notNull": false
+            "notNull": true
+          },
+          {
+            "fieldPath": "break2Done",
+            "columnName": "break2Done",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "twoMinuteCount",
+            "columnName": "twoMinuteCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resetPhysical",
+            "columnName": "resetPhysical",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resetDump",
+            "columnName": "resetDump",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dumpText",
+            "columnName": "dumpText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screensOff",
+            "columnName": "screensOff",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quietApproval",
+            "columnName": "quietApproval",
+            "affinity": "TEXT",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -94,8 +127,8 @@
         "foreignKeys": []
       },
       {
-        "tableName": "practices",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `floorMinutes` INTEGER NOT NULL, `createdDate` TEXT NOT NULL, `anchor` TEXT NOT NULL, `archived` INTEGER NOT NULL)",
+        "tableName": "habits",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `anchor` TEXT NOT NULL, `sourceHabit` INTEGER NOT NULL, `startDate` TEXT NOT NULL, `cycleDays` INTEGER NOT NULL, `closedDate` TEXT, `outcome` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -110,28 +143,40 @@
             "notNull": true
           },
           {
-            "fieldPath": "floorMinutes",
-            "columnName": "floorMinutes",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdDate",
-            "columnName": "createdDate",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
             "fieldPath": "anchor",
             "columnName": "anchor",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "archived",
-            "columnName": "archived",
+            "fieldPath": "sourceHabit",
+            "columnName": "sourceHabit",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "startDate",
+            "columnName": "startDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cycleDays",
+            "columnName": "cycleDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closedDate",
+            "columnName": "closedDate",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": false
           }
         ],
         "primaryKey": {
@@ -144,18 +189,12 @@
         "foreignKeys": []
       },
       {
-        "tableName": "practice_logs",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `practiceId` INTEGER NOT NULL, `date` TEXT NOT NULL, `minutes` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`practiceId`) REFERENCES `practices`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "habit_checks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`habitId` INTEGER NOT NULL, `date` TEXT NOT NULL, PRIMARY KEY(`habitId`, `date`), FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "practiceId",
-            "columnName": "practiceId",
+            "fieldPath": "habitId",
+            "columnName": "habitId",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -164,53 +203,33 @@
             "columnName": "date",
             "affinity": "TEXT",
             "notNull": true
-          },
-          {
-            "fieldPath": "minutes",
-            "columnName": "minutes",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdAt",
-            "columnName": "createdAt",
-            "affinity": "INTEGER",
-            "notNull": true
           }
         ],
         "primaryKey": {
-          "autoGenerate": true,
+          "autoGenerate": false,
           "columnNames": [
-            "id"
+            "habitId",
+            "date"
           ]
         },
         "indices": [
           {
-            "name": "index_practice_logs_practiceId",
+            "name": "index_habit_checks_habitId",
             "unique": false,
             "columnNames": [
-              "practiceId"
+              "habitId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_practice_logs_practiceId` ON `${TABLE_NAME}` (`practiceId`)"
-          },
-          {
-            "name": "index_practice_logs_date",
-            "unique": false,
-            "columnNames": [
-              "date"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_practice_logs_date` ON `${TABLE_NAME}` (`date`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_habit_checks_habitId` ON `${TABLE_NAME}` (`habitId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "practices",
+            "table": "habits",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "practiceId"
+              "habitId"
             ],
             "referencedColumns": [
               "id"
@@ -219,162 +238,8 @@
         ]
       },
       {
-        "tableName": "fire_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `feeling` TEXT NOT NULL, `intensity` INTEGER NOT NULL, `cause` TEXT NOT NULL, `weakness` TEXT NOT NULL, `taskWhen` TEXT NOT NULL, `taskAction` TEXT NOT NULL, `approach` TEXT NOT NULL, `taskDate` TEXT NOT NULL, `done` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "date",
-            "columnName": "date",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "feeling",
-            "columnName": "feeling",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "intensity",
-            "columnName": "intensity",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "cause",
-            "columnName": "cause",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "weakness",
-            "columnName": "weakness",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "taskWhen",
-            "columnName": "taskWhen",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "taskAction",
-            "columnName": "taskAction",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "approach",
-            "columnName": "approach",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "taskDate",
-            "columnName": "taskDate",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "done",
-            "columnName": "done",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdAt",
-            "columnName": "createdAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [],
-        "foreignKeys": []
-      },
-      {
-        "tableName": "wind_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `month` TEXT NOT NULL, `model` TEXT NOT NULL, `whatTheyDo` TEXT NOT NULL, `gapRevealed` TEXT NOT NULL, `feedback` TEXT NOT NULL, `avoided` TEXT NOT NULL, `nextLevel` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "month",
-            "columnName": "month",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "model",
-            "columnName": "model",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "whatTheyDo",
-            "columnName": "whatTheyDo",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "gapRevealed",
-            "columnName": "gapRevealed",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "feedback",
-            "columnName": "feedback",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "avoided",
-            "columnName": "avoided",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "nextLevel",
-            "columnName": "nextLevel",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdAt",
-            "columnName": "createdAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [],
-        "foreignKeys": []
-      },
-      {
         "tableName": "automaticity_checks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `practiceId` INTEGER NOT NULL, `date` TEXT NOT NULL, `a1` INTEGER NOT NULL, `a2` INTEGER NOT NULL, `a3` INTEGER NOT NULL, `a4` INTEGER NOT NULL, FOREIGN KEY(`practiceId`) REFERENCES `practices`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `habitId` INTEGER NOT NULL, `date` TEXT NOT NULL, `a1` INTEGER NOT NULL, `a2` INTEGER NOT NULL, `a3` INTEGER NOT NULL, `a4` INTEGER NOT NULL, FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -383,8 +248,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "practiceId",
-            "columnName": "practiceId",
+            "fieldPath": "habitId",
+            "columnName": "habitId",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -427,34 +292,326 @@
         },
         "indices": [
           {
-            "name": "index_automaticity_checks_practiceId",
+            "name": "index_automaticity_checks_habitId",
             "unique": false,
             "columnNames": [
-              "practiceId"
+              "habitId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_automaticity_checks_practiceId` ON `${TABLE_NAME}` (`practiceId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_automaticity_checks_habitId` ON `${TABLE_NAME}` (`habitId`)"
           }
         ],
         "foreignKeys": [
           {
-            "table": "practices",
+            "table": "habits",
             "onDelete": "CASCADE",
             "onUpdate": "NO ACTION",
             "columns": [
-              "practiceId"
+              "habitId"
             ],
             "referencedColumns": [
               "id"
             ]
           }
         ]
+      },
+      {
+        "tableName": "sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `kind` TEXT NOT NULL, `task` TEXT NOT NULL, `plannedMinutes` INTEGER NOT NULL, `actualMinutes` INTEGER NOT NULL, `startedAt` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "task",
+            "columnName": "task",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plannedMinutes",
+            "columnName": "plannedMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actualMinutes",
+            "columnName": "actualMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "startedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sessions_date",
+            "unique": false,
+            "columnNames": [
+              "date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sessions_date` ON `${TABLE_NAME}` (`date`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "env_changes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `obstacle` TEXT NOT NULL, `change` TEXT NOT NULL, `kind` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "obstacle",
+            "columnName": "obstacle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "change",
+            "columnName": "change",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "stop_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `text` TEXT NOT NULL, `status` TEXT NOT NULL, `createdDate` TEXT NOT NULL, `stoppedDate` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdDate",
+            "columnName": "createdDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stoppedDate",
+            "columnName": "stoppedDate",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "rules",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `text` TEXT NOT NULL, `createdDate` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdDate",
+            "columnName": "createdDate",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "private_goals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `text` TEXT NOT NULL, `createdDate` TEXT NOT NULL, `resultDate` TEXT, `resultNote` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdDate",
+            "columnName": "createdDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resultDate",
+            "columnName": "resultDate",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "resultNote",
+            "columnName": "resultNote",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "weekly_reviews",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`weekStart` TEXT NOT NULL, `worked` TEXT NOT NULL, `didnt` TEXT NOT NULL, `adjust` TEXT NOT NULL, `honestyIndex` INTEGER NOT NULL, `honestyNote` TEXT NOT NULL, `soloWalk` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`weekStart`))",
+        "fields": [
+          {
+            "fieldPath": "weekStart",
+            "columnName": "weekStart",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "worked",
+            "columnName": "worked",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "didnt",
+            "columnName": "didnt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "adjust",
+            "columnName": "adjust",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "honestyIndex",
+            "columnName": "honestyIndex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "honestyNote",
+            "columnName": "honestyNote",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "soloWalk",
+            "columnName": "soloWalk",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "weekStart"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
       }
     ],
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8a2a62bc87125232183229e7ee453881')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e1f0f96ec8b7934ce183b2500f34f3f5')"
     ]
   }
 }

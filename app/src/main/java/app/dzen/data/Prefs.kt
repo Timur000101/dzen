@@ -7,19 +7,28 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class Settings(
     val remindersEnabled: Boolean = true,
-    val morningHour: Int = 8,
-    val morningMinute: Int = 0,
+    /** Вечерний сброс (привычка 8). Утреннего напоминания нет намеренно — первый час без телефона. */
     val eveningHour: Int = 21,
     val eveningMinute: Int = 30,
-    /** Кольцо Пустоты: «Я — тот, кто …». */
-    val identity: String = "",
+    /** Еженедельный обзор (привычка 7): «в одно и то же время». 1 = понедельник … 7 = воскресенье. */
+    val weeklyDay: Int = 7,
+    val weeklyHour: Int = 18,
+    val weeklyMinute: Int = 0,
+    val breakReminders: Boolean = true,
 )
 
-/** Запущенный таймер практики. Время старта хранится, поэтому таймер переживает закрытие приложения. */
-data class TimerState(val practiceId: Long, val startedAt: Long)
+/** Запущенный таймер. Хранится в настройках, поэтому переживает закрытие приложения. */
+data class TimerState(
+    val kind: SessionKind,
+    val task: String,
+    val plannedMinutes: Int,
+    val startedAt: Long,
+) {
+    val endsAt: Long get() = startedAt + plannedMinutes * 60_000L
+}
 
 class Prefs(context: Context) {
-    private val sp = context.getSharedPreferences("dzen", Context.MODE_PRIVATE)
+    private val sp = context.getSharedPreferences("dzen-habits", Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
@@ -30,25 +39,30 @@ class Prefs(context: Context) {
     fun updateSettings(transform: (Settings) -> Settings) {
         val s = transform(_settings.value)
         sp.edit()
-            .putBoolean(K_REMINDERS, s.remindersEnabled)
-            .putInt(K_MORNING_H, s.morningHour)
-            .putInt(K_MORNING_M, s.morningMinute)
-            .putInt(K_EVENING_H, s.eveningHour)
-            .putInt(K_EVENING_M, s.eveningMinute)
-            .putString(K_IDENTITY, s.identity)
+            .putBoolean("reminders", s.remindersEnabled)
+            .putInt("evening_h", s.eveningHour)
+            .putInt("evening_m", s.eveningMinute)
+            .putInt("weekly_day", s.weeklyDay)
+            .putInt("weekly_h", s.weeklyHour)
+            .putInt("weekly_m", s.weeklyMinute)
+            .putBoolean("break_reminders", s.breakReminders)
             .apply()
         _settings.value = s
     }
 
-    fun startTimer(practiceId: Long, now: Long = System.currentTimeMillis()) {
-        sp.edit().putLong(K_TIMER_PRACTICE, practiceId).putLong(K_TIMER_START, now).apply()
-        _timer.value = TimerState(practiceId, now)
+    fun startTimer(state: TimerState) {
+        sp.edit()
+            .putString("timer_kind", state.kind.name)
+            .putString("timer_task", state.task)
+            .putInt("timer_planned", state.plannedMinutes)
+            .putLong("timer_start", state.startedAt)
+            .apply()
+        _timer.value = state
     }
 
-    /** Останавливает таймер и возвращает его состояние (или null, если таймер не шёл). */
-    fun stopTimer(): TimerState? {
+    fun clearTimer(): TimerState? {
         val current = _timer.value
-        sp.edit().remove(K_TIMER_PRACTICE).remove(K_TIMER_START).apply()
+        sp.edit().remove("timer_kind").remove("timer_task").remove("timer_planned").remove("timer_start").apply()
         _timer.value = null
         return current
     }
@@ -56,28 +70,23 @@ class Prefs(context: Context) {
     private fun readSettings(): Settings {
         val d = Settings()
         return Settings(
-            remindersEnabled = sp.getBoolean(K_REMINDERS, d.remindersEnabled),
-            morningHour = sp.getInt(K_MORNING_H, d.morningHour),
-            morningMinute = sp.getInt(K_MORNING_M, d.morningMinute),
-            eveningHour = sp.getInt(K_EVENING_H, d.eveningHour),
-            eveningMinute = sp.getInt(K_EVENING_M, d.eveningMinute),
-            identity = sp.getString(K_IDENTITY, d.identity).orEmpty(),
+            remindersEnabled = sp.getBoolean("reminders", d.remindersEnabled),
+            eveningHour = sp.getInt("evening_h", d.eveningHour),
+            eveningMinute = sp.getInt("evening_m", d.eveningMinute),
+            weeklyDay = sp.getInt("weekly_day", d.weeklyDay),
+            weeklyHour = sp.getInt("weekly_h", d.weeklyHour),
+            weeklyMinute = sp.getInt("weekly_m", d.weeklyMinute),
+            breakReminders = sp.getBoolean("break_reminders", d.breakReminders),
         )
     }
 
     private fun readTimer(): TimerState? {
-        if (!sp.contains(K_TIMER_PRACTICE)) return null
-        return TimerState(sp.getLong(K_TIMER_PRACTICE, -1), sp.getLong(K_TIMER_START, 0))
-    }
-
-    private companion object {
-        const val K_REMINDERS = "reminders_enabled"
-        const val K_MORNING_H = "morning_h"
-        const val K_MORNING_M = "morning_m"
-        const val K_EVENING_H = "evening_h"
-        const val K_EVENING_M = "evening_m"
-        const val K_IDENTITY = "identity"
-        const val K_TIMER_PRACTICE = "timer_practice"
-        const val K_TIMER_START = "timer_start"
+        val kind = sp.getString("timer_kind", null) ?: return null
+        return TimerState(
+            kind = runCatching { SessionKind.valueOf(kind) }.getOrDefault(SessionKind.FOCUS),
+            task = sp.getString("timer_task", "").orEmpty(),
+            plannedMinutes = sp.getInt("timer_planned", SessionKind.FOCUS.defaultMinutes),
+            startedAt = sp.getLong("timer_start", System.currentTimeMillis()),
+        )
     }
 }

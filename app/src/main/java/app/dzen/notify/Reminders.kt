@@ -5,53 +5,103 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import app.dzen.container
-import app.dzen.domain.Discipline
+import app.dzen.domain.Cycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 
+/**
+ * Утреннего напоминания нет намеренно: привычка 1 — первые 30 минут дня без телефона.
+ */
 object ReminderScheduler {
-    const val ACTION_MORNING = "app.dzen.action.MORNING"
     const val ACTION_EVENING = "app.dzen.action.EVENING"
+    const val ACTION_WEEKLY = "app.dzen.action.WEEKLY"
+    const val ACTION_BREAK = "app.dzen.action.BREAK"
+    const val ACTION_TIMER = "app.dzen.action.TIMER"
 
     fun scheduleAll(context: Context) {
         val s = context.container.prefs.settings.value
-        if (!s.remindersEnabled) {
-            cancel(context, ACTION_MORNING)
-            cancel(context, ACTION_EVENING)
-            return
+        if (s.remindersEnabled) {
+            scheduleDaily(context, ACTION_EVENING, s.eveningHour, s.eveningMinute)
+            scheduleWeekly(context, s.weeklyDay, s.weeklyHour, s.weeklyMinute)
+        } else {
+            cancel(context, ACTION_EVENING, 0)
+            cancel(context, ACTION_WEEKLY, 0)
         }
-        schedule(context, ACTION_MORNING, s.morningHour, s.morningMinute)
-        schedule(context, ACTION_EVENING, s.eveningHour, s.eveningMinute)
     }
 
-    /** Неточный будильник: не требует разрешения на точные будильники, допустим сдвиг на несколько минут. */
-    private fun schedule(context: Context, action: String, hour: Int, minute: Int) {
+    /** Перерывы на сегодня и завтра (привычка 5). slot: 0..3 = (сегодня|завтра) × (перерыв 1|2). */
+    fun scheduleBreaks(context: Context, today: LocalDate, todayBreaks: List<String>, tomorrowBreaks: List<String>) {
+        val enabled = context.container.prefs.settings.value.let { it.remindersEnabled && it.breakReminders }
+        val now = LocalDateTime.now()
+        listOf(today to todayBreaks, today.plusDays(1) to tomorrowBreaks).forEachIndexed { dayIdx, (date, times) ->
+            (0..1).forEach { i ->
+                val slot = dayIdx * 2 + i
+                val time = times.getOrNull(i)?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+                val at = time?.let { LocalDateTime.of(date, it) }
+                if (enabled && at != null && at.isAfter(now)) {
+                    setInexact(context, at.toMillis(), pending(context, ACTION_BREAK, slot))
+                } else {
+                    cancel(context, ACTION_BREAK, slot)
+                }
+            }
+        }
+    }
+
+    /** Сигнал окончания таймера — точный, если система позволяет. */
+    fun scheduleTimer(context: Context, endsAt: Long) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val pi = pending(context, ACTION_TIMER, 0)
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        if (exactAllowed) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, pi)
+        }
+    }
+
+    fun cancelTimer(context: Context) = cancel(context, ACTION_TIMER, 0)
+
+    private fun scheduleDaily(context: Context, action: String, hour: Int, minute: Int) {
         val now = LocalDateTime.now()
         var next = LocalDateTime.of(now.toLocalDate(), LocalTime.of(hour, minute))
         if (!next.isAfter(now.plusSeconds(30))) next = next.plusDays(1)
-        val at = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val am = context.getSystemService(AlarmManager::class.java)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context, action))
+        setInexact(context, next.toMillis(), pending(context, action, 0))
     }
 
-    private fun cancel(context: Context, action: String) {
-        context.getSystemService(AlarmManager::class.java).cancel(pending(context, action))
+    private fun scheduleWeekly(context: Context, day: Int, hour: Int, minute: Int) {
+        val now = LocalDateTime.now()
+        val dow = DayOfWeek.of(day.coerceIn(1, 7))
+        var next = LocalDateTime.of(now.toLocalDate().with(TemporalAdjusters.nextOrSame(dow)), LocalTime.of(hour, minute))
+        if (!next.isAfter(now.plusSeconds(30))) next = next.plusWeeks(1)
+        setInexact(context, next.toMillis(), pending(context, ACTION_WEEKLY, 0))
     }
 
-    private fun pending(context: Context, action: String): PendingIntent =
+    private fun setInexact(context: Context, at: Long, pi: PendingIntent) {
+        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    private fun cancel(context: Context, action: String, slot: Int) {
+        context.getSystemService(AlarmManager::class.java).cancel(pending(context, action, slot))
+    }
+
+    private fun pending(context: Context, action: String, slot: Int): PendingIntent =
         PendingIntent.getBroadcast(
             context,
-            action.hashCode(),
-            Intent(context, ReminderReceiver::class.java).setAction(action),
+            action.hashCode() + slot,
+            Intent(context, ReminderReceiver::class.java).setAction(action).putExtra("slot", slot),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+
+    private fun LocalDateTime.toMillis() = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }
 
 class ReminderReceiver : BroadcastReceiver() {
@@ -60,10 +110,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                when (intent.action) {
-                    ReminderScheduler.ACTION_MORNING -> morning(app)
-                    ReminderScheduler.ACTION_EVENING -> evening(app)
-                }
+                handle(app, intent)
             } finally {
                 ReminderScheduler.scheduleAll(app)
                 pending.finish()
@@ -71,56 +118,77 @@ class ReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun morning(context: Context) {
-        val snap = context.container.repo.snapshot()
+    private suspend fun handle(context: Context, intent: Intent) {
+        val dao = context.container.repo.dao
         val today = LocalDate.now()
-        val review = snap.reviews.firstOrNull { it.date == today.toString() }
-        if (review != null && review.intention.isNotBlank()) return
-        val stats = snap.practices.filter { !it.archived }.map { Discipline.practiceStats(it, snap.logs, today) }
-        val missed = stats.filter { it.missedYesterday }
-        val text = when {
-            missed.isNotEmpty() -> {
-                val floors = missed.joinToString { "${it.practice.name} — ${it.practice.floorMinutes} мин" }
-                "Вчера пол не выполнен — это нормально. Один пропуск почти не влияет на формирование привычки; важно вернуться. Сегодня только минимум: $floors."
+        when (intent.action) {
+            ReminderScheduler.ACTION_EVENING -> {
+                val day = dao.day(today.toString())
+                val done = day != null && day.resetPhysical && day.resetDump && day.screensOff
+                if (!done) {
+                    Notifications.show(
+                        context,
+                        Notifications.ID_EVENING,
+                        "Вечерний сброс — 15 минут",
+                        "Убрать поверхности и собрать вещи на завтра, выписать всё из головы, не решая, и выключить экраны. Утро определяется вечером.",
+                    )
+                }
             }
-            stats.isNotEmpty() -> {
-                val floors = stats.joinToString { "${it.practice.name} — ${it.practice.floorMinutes} мин" }
-                "Что ты собираешься сделать сегодня? Пол на худший день: $floors."
+            ReminderScheduler.ACTION_WEEKLY -> {
+                val week = Cycle.weekStart(today).toString()
+                if (dao.weeklyFor(week) == null) {
+                    Notifications.show(
+                        context,
+                        Notifications.ID_WEEKLY,
+                        "Еженедельный обзор",
+                        "20–30 минут: что сработало, что не сработало, что скорректирую. И один вопрос честности — в тишине.",
+                    )
+                }
             }
-            else -> "Что ты собираешься сделать сегодня? Запиши намерение — вечером сравним с фактом."
-        }
-        Notifications.show(context, 1, "Земля: намерение дня", text)
-    }
-
-    private suspend fun evening(context: Context) {
-        val snap = context.container.repo.snapshot()
-        val today = LocalDate.now()
-        val tracked = Discipline.trackedDates(snap.reviews, snap.hours, snap.logs)
-        val review = snap.reviews.firstOrNull { it.date == today.toString() }
-        if (review?.reviewedAt == null) {
-            val text = if (Discipline.windRelapse(today, tracked)) {
-                "Учёт затих после хорошего периода — так обычно и бывает. Срыв — не рецидив: сделай сегодня хотя бы короткий разбор."
-            } else {
-                "Две минуты: план и факт в минутах и одна строка — что конкретно помешало или помогло."
-            }
-            Notifications.show(context, 2, "Земля: вечерний разбор", text)
-        }
-        val month = YearMonth.from(today).toString()
-        val windDone = snap.wind.any { it.month == month }
-        if (!windDone && today.dayOfMonth in setOf(1, 8, 15, 22)) {
-            Notifications.show(
+            ReminderScheduler.ACTION_BREAK -> Notifications.show(
                 context,
-                3,
-                "Ветер: ритуал месяца",
-                "Найди того, кто на 1–2 шага впереди в твоём деле, разбери один его приём и попроси обратную связь о работе.",
+                Notifications.ID_BREAK,
+                "Перерыв 20 минут",
+                "Как встреча, которую нельзя отменить. Прогулка, окно, тишина — не лента.",
             )
+            ReminderScheduler.ACTION_TIMER -> {
+                val timer = context.container.prefs.timer.value
+                if (timer != null) {
+                    Notifications.show(
+                        context,
+                        Notifications.ID_TIMER,
+                        "${timer.kind.title}: ${timer.plannedMinutes} мин прошли",
+                        "Открой приложение, чтобы записать сессию.",
+                        Notifications.CHANNEL_TIMER,
+                    )
+                }
+            }
         }
     }
 }
 
-/** Будильники сбрасываются при перезагрузке, обновлении приложения и смене времени — восстанавливаем. */
+/** Будильники сбрасываются при перезагрузке, обновлении и смене времени — восстанавливаем. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        ReminderScheduler.scheduleAll(context.applicationContext)
+        val app = context.applicationContext
+        ReminderScheduler.scheduleAll(app)
+        app.container.prefs.timer.value?.let { ReminderScheduler.scheduleTimer(app, it.endsAt) }
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val dao = app.container.repo.dao
+                val today = LocalDate.now()
+                val d0 = dao.day(today.toString())
+                val d1 = dao.day(today.plusDays(1).toString())
+                ReminderScheduler.scheduleBreaks(
+                    app,
+                    today,
+                    listOf(d0?.break1.orEmpty(), d0?.break2.orEmpty()),
+                    listOf(d1?.break1.orEmpty(), d1?.break2.orEmpty()),
+                )
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }

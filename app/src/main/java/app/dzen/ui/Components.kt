@@ -5,6 +5,21 @@ package app.dzen.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -40,16 +55,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import app.dzen.domain.Ring
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -86,11 +99,11 @@ fun plural(n: Int, one: String, few: String, many: String): String {
 
 fun daysText(n: Int) = "$n ${plural(n, "день", "дня", "дней")}"
 
-fun gapLabel(gap: Int): String = when {
-    gap > 0 -> "разрыв ${formatMinutes(gap)}"
-    gap < 0 -> "сверх плана ${formatMinutes(-gap)}"
-    else -> "без разрыва"
-}
+fun ruDayOfWeek(day: Int): String = listOf("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")[(day - 1).coerceIn(0, 6)]
+
+fun ruDayOfWeekAcc(day: Int): String = listOf("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")[(day - 1).coerceIn(0, 6)]
+
+fun hhmm(h: Int, m: Int): String = "%02d:%02d".format(h, m)
 
 // ---------- Навигация ----------
 
@@ -163,36 +176,166 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Карточка-пояснение кольца с цветной полосой слева. */
+/** Карточка с цветной полосой слева: пояснение принципа или блок дня. */
 @Composable
-fun RingCard(ring: Ring, modifier: Modifier = Modifier) {
-    val info = ring.info
+fun AccentCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    icon: ImageVector? = null,
+    badge: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = info.color.copy(alpha = 0.10f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            Box(
-                Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(info.color),
-            )
+        Column(
+            Modifier
+                .drawBehind { drawRect(color, size = Size(4.dp.toPx(), size.height)) }
+                .padding(start = 4.dp),
+        ) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(info.icon, contentDescription = null, tint = info.color, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(8.dp))
+                    if (icon != null) {
+                        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
-                        "Кольцо ${info.genitive} · ${info.motto}",
-                        style = MaterialTheme.typography.titleSmall,
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (badge != null) {
+                        Text(badge, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(info.essence, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                content()
             }
         }
     }
+}
+
+/** Строка с галочкой: вся строка нажимается. */
+@Composable
+fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, hint: String? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp, start = 2.dp))
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            if (hint != null) HintText(hint)
+        }
+    }
+}
+
+/** Диалог выбора времени. [onClear] — убрать время (если null, кнопки нет). */
+@Composable
+fun TimeDialog(
+    title: String,
+    initial: LocalTime,
+    onConfirm: (LocalTime) -> Unit,
+    onDismiss: () -> Unit,
+    onClear: (() -> Unit)? = null,
+) {
+    val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { TimePicker(state = state) },
+        confirmButton = { TextButton(onClick = { onConfirm(LocalTime.of(state.hour, state.minute)) }) { Text("Готово") } },
+        dismissButton = {
+            Row {
+                if (onClear != null) TextButton(onClick = onClear) { Text("Убрать") }
+                TextButton(onClick = onDismiss) { Text("Отмена") }
+            }
+        },
+    )
+}
+
+/**
+ * Поле, которое сохраняет каждое изменение, но держит текст локально —
+ * чтобы курсор не прыгал при асинхронной записи в базу.
+ */
+@Composable
+fun SyncedField(
+    initial: String,
+    label: String,
+    onSave: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            onSave(it)
+        },
+        label = { Text(label) },
+        placeholder = placeholder?.let { p -> { Text(p) } },
+        singleLine = singleLine,
+        minLines = minLines,
+        modifier = modifier,
+    )
+}
+
+fun listPadding(p: PaddingValues): PaddingValues = PaddingValues(
+    start = 16.dp,
+    end = 16.dp,
+    top = p.calculateTopPadding() + 8.dp,
+    bottom = p.calculateBottomPadding() + 24.dp,
+)
+
+/** Простой диалог с полями ввода. */
+@Composable
+fun TextInputDialog(
+    title: String,
+    fields: List<Pair<String, String>>,
+    confirmLabel: String = "Сохранить",
+    hint: String? = null,
+    extra: @Composable ColumnScope.() -> Unit = {},
+    requireFirst: Boolean = true,
+    onConfirm: (List<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val values = remember { fields.map { mutableStateOf("") }.toMutableStateList() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (hint != null) HintText(hint)
+                fields.forEachIndexed { i, (label, placeholder) ->
+                    OutlinedTextField(
+                        value = values[i].value,
+                        onValueChange = { values[i].value = it },
+                        label = { Text(label) },
+                        placeholder = if (placeholder.isNotEmpty()) ({ Text(placeholder) }) else null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                extra()
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(values.map { it.value.trim() }) },
+                enabled = !requireFirst || values.firstOrNull()?.value?.isNotBlank() == true,
+            ) { Text(confirmLabel) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+    )
 }
 
 @Composable
@@ -212,24 +355,6 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
 fun StatRow(vararg tiles: Pair<String, String>) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         tiles.forEach { (value, label) -> StatTile(value, label, Modifier.weight(1f)) }
-    }
-}
-
-@Composable
-fun QuoteCard(quote: Quote, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 8.dp)) {
-        Text(
-            "«${quote.text}»",
-            style = MaterialTheme.typography.titleMedium,
-            fontFamily = FontFamily.Serif,
-            fontStyle = FontStyle.Italic,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "— ${quote.source}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

@@ -4,108 +4,101 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/** Один DAO на всё: данных у личного приложения немного, наблюдаем таблицы целиком. */
 @Dao
-interface HourDao {
-    @Query("SELECT * FROM hour_entries ORDER BY date, hour")
-    fun observeAll(): Flow<List<HourEntry>>
+interface DzenDao {
+    // --- Дни ---
+    @Query("SELECT * FROM days ORDER BY date")
+    fun days(): Flow<List<DayLog>>
+
+    @Query("SELECT * FROM days WHERE date = :date")
+    suspend fun day(date: String): DayLog?
 
     @Upsert
-    suspend fun upsert(entry: HourEntry)
+    suspend fun upsertDay(day: DayLog)
 
-    @Query("DELETE FROM hour_entries WHERE date = :date AND hour = :hour")
-    suspend fun delete(date: String, hour: Int)
-
-    @Query("SELECT * FROM hour_entries ORDER BY date, hour")
-    suspend fun all(): List<HourEntry>
-}
-
-@Dao
-interface ReviewDao {
-    @Query("SELECT * FROM daily_reviews ORDER BY date DESC")
-    fun observeAll(): Flow<List<DailyReview>>
-
-    @Query("SELECT * FROM daily_reviews WHERE date = :date")
-    suspend fun get(date: String): DailyReview?
-
-    @Upsert
-    suspend fun upsert(review: DailyReview)
-
-    @Query("SELECT * FROM daily_reviews ORDER BY date")
-    suspend fun all(): List<DailyReview>
-}
-
-@Dao
-interface PracticeDao {
-    @Query("SELECT * FROM practices ORDER BY id")
-    fun observeAll(): Flow<List<Practice>>
+    // --- Привычка цикла ---
+    @Query("SELECT * FROM habits ORDER BY startDate, id")
+    fun habits(): Flow<List<Habit>>
 
     @Insert
-    suspend fun insert(practice: Practice): Long
-
-    @Update
-    suspend fun update(practice: Practice)
-
-    @Delete
-    suspend fun delete(practice: Practice)
-
-    @Query("SELECT * FROM practices ORDER BY id")
-    suspend fun all(): List<Practice>
-
-    @Query("SELECT * FROM practice_logs ORDER BY date, createdAt")
-    fun observeLogs(): Flow<List<PracticeLog>>
-
-    @Insert
-    suspend fun insertLog(log: PracticeLog)
-
-    @Query(
-        "DELETE FROM practice_logs WHERE id = (SELECT id FROM practice_logs " +
-            "WHERE practiceId = :practiceId AND date = :date ORDER BY createdAt DESC LIMIT 1)",
-    )
-    suspend fun deleteLastLog(practiceId: Long, date: String)
-
-    @Query("SELECT * FROM practice_logs ORDER BY date, createdAt")
-    suspend fun allLogs(): List<PracticeLog>
-
-    @Query("SELECT * FROM automaticity_checks ORDER BY date")
-    fun observeChecks(): Flow<List<AutomaticityCheck>>
-
-    @Insert
-    suspend fun insertCheck(check: AutomaticityCheck)
-
-    @Query("SELECT * FROM automaticity_checks ORDER BY date")
-    suspend fun allChecks(): List<AutomaticityCheck>
-}
-
-@Dao
-interface FireDao {
-    @Query("SELECT * FROM fire_entries ORDER BY createdAt DESC")
-    fun observeAll(): Flow<List<FireEntry>>
+    suspend fun insertHabit(habit: Habit): Long
 
     @Upsert
-    suspend fun upsert(entry: FireEntry)
+    suspend fun upsertHabit(habit: Habit)
 
     @Delete
-    suspend fun delete(entry: FireEntry)
+    suspend fun deleteHabit(habit: Habit)
 
-    @Query("SELECT * FROM fire_entries ORDER BY createdAt")
-    suspend fun all(): List<FireEntry>
-}
-
-@Dao
-interface WindDao {
-    @Query("SELECT * FROM wind_entries ORDER BY createdAt DESC")
-    fun observeAll(): Flow<List<WindEntry>>
+    @Query("SELECT * FROM habit_checks ORDER BY date")
+    fun habitChecks(): Flow<List<HabitCheck>>
 
     @Upsert
-    suspend fun upsert(entry: WindEntry)
+    suspend fun upsertCheck(check: HabitCheck)
 
     @Delete
-    suspend fun delete(entry: WindEntry)
+    suspend fun deleteCheck(check: HabitCheck)
 
-    @Query("SELECT * FROM wind_entries ORDER BY createdAt")
-    suspend fun all(): List<WindEntry>
+    @Query("SELECT * FROM automaticity_checks ORDER BY date, id")
+    fun automaticity(): Flow<List<AutomaticityCheck>>
+
+    @Insert
+    suspend fun insertAutomaticity(check: AutomaticityCheck)
+
+    // --- Таймер ---
+    @Query("SELECT * FROM sessions ORDER BY startedAt DESC")
+    fun sessions(): Flow<List<Session>>
+
+    @Insert
+    suspend fun insertSession(session: Session)
+
+    // --- Система ---
+    @Query("SELECT * FROM env_changes ORDER BY date DESC, id DESC")
+    fun envChanges(): Flow<List<EnvChange>>
+
+    @Upsert
+    suspend fun upsertEnv(e: EnvChange)
+
+    @Delete
+    suspend fun deleteEnv(e: EnvChange)
+
+    @Query("SELECT * FROM stop_items ORDER BY id")
+    fun stopItems(): Flow<List<StopItem>>
+
+    @Upsert
+    suspend fun upsertStop(s: StopItem)
+
+    @Delete
+    suspend fun deleteStop(s: StopItem)
+
+    @Query("SELECT * FROM rules ORDER BY id")
+    fun rules(): Flow<List<Rule>>
+
+    @Upsert
+    suspend fun upsertRule(r: Rule)
+
+    @Delete
+    suspend fun deleteRule(r: Rule)
+
+    @Query("SELECT * FROM private_goals ORDER BY id DESC")
+    fun goals(): Flow<List<PrivateGoal>>
+
+    @Upsert
+    suspend fun upsertGoal(g: PrivateGoal)
+
+    @Delete
+    suspend fun deleteGoal(g: PrivateGoal)
+
+    // --- Неделя ---
+    @Query("SELECT * FROM weekly_reviews ORDER BY weekStart DESC")
+    fun weekly(): Flow<List<WeeklyReview>>
+
+    @Query("SELECT * FROM weekly_reviews WHERE weekStart = :weekStart")
+    suspend fun weeklyFor(weekStart: String): WeeklyReview?
+
+    @Upsert
+    suspend fun upsertWeekly(w: WeeklyReview)
 }

@@ -3,10 +3,10 @@ package app.dzen.ui
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Landscape
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.SelfImprovement
-import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.FormatListNumbered
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -17,33 +17,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import app.dzen.ui.screens.EarthScreen
-import app.dzen.ui.screens.FireEditScreen
-import app.dzen.ui.screens.FireScreen
-import app.dzen.ui.screens.PathScreen
-import app.dzen.ui.screens.PrinciplesScreen
-import app.dzen.ui.screens.ReviewScreen
+import app.dzen.ui.screens.DayScreen
+import app.dzen.ui.screens.FocusScreen
+import app.dzen.ui.screens.HabitsScreen
 import app.dzen.ui.screens.SettingsScreen
-import app.dzen.ui.screens.TodayScreen
-import app.dzen.ui.screens.WaterScreen
-import app.dzen.ui.screens.WindEditScreen
-import java.time.LocalDate
+import app.dzen.ui.screens.SystemScreen
+import app.dzen.ui.screens.WeekScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("today", "Сегодня", Icons.Outlined.WbSunny),
-    Tab("earth", "Земля", Icons.Outlined.Landscape),
-    Tab("water", "Вода", Icons.Outlined.WaterDrop),
-    Tab("fire", "Огонь", Icons.Outlined.LocalFireDepartment),
-    Tab("path", "Путь", Icons.Outlined.SelfImprovement),
+    Tab("day", "Сегодня", Icons.Outlined.WbSunny),
+    Tab("focus", "Фокус", Icons.Outlined.Timer),
+    Tab("system", "Система", Icons.Outlined.Tune),
+    Tab("week", "Неделя", Icons.Outlined.CalendarMonth),
+    Tab("habits", "13", Icons.Outlined.FormatListNumbered),
 )
 
 @Composable
@@ -53,6 +47,7 @@ fun DzenRoot() {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val onTab = tabs.any { it.route == route }
+    val timer by vm.timer.collectAsStateWithLifecycle()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -64,37 +59,20 @@ fun DzenRoot() {
                             selected = route == tab.route,
                             onClick = { nav.navigateTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
+                            label = { Text(if (tab.route == "focus" && timer != null) "Идёт…" else tab.label) },
                         )
                     }
                 }
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "today", modifier = Modifier.padding(padding)) {
-            composable("today") { TodayScreen(vm, nav) }
-            composable("earth") { EarthScreen(vm, nav) }
-            composable("water") { WaterScreen(vm) }
-            composable("fire") { FireScreen(vm, nav) }
-            composable("path") { PathScreen(vm, nav) }
-            composable("review/{date}") { e ->
-                val date = e.arguments?.getString("date")?.let(LocalDate::parse) ?: LocalDate.now()
-                ReviewScreen(vm, date, onBack = { nav.popBackStack() })
-            }
-            composable(
-                "fire/new?cause={cause}",
-                arguments = listOf(
-                    navArgument("cause") {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
-            ) { e ->
-                FireEditScreen(vm, initialCause = e.arguments?.getString("cause").orEmpty(), onBack = { nav.popBackStack() })
-            }
-            composable("wind/new") { WindEditScreen(vm, onBack = { nav.popBackStack() }) }
+        NavHost(nav, startDestination = "day", modifier = Modifier.padding(padding)) {
+            composable("day") { DayScreen(vm, nav) }
+            composable("focus") { FocusScreen(vm) }
+            composable("system") { SystemScreen(vm) }
+            composable("week") { WeekScreen(vm, nav) }
+            composable("habits") { HabitsScreen(vm, nav) }
             composable("settings") { SettingsScreen(vm, nav) }
-            composable("principles") { PrinciplesScreen(onBack = { nav.popBackStack() }) }
         }
     }
 }

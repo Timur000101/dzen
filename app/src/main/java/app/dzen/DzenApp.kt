@@ -21,7 +21,7 @@ class DzenApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        Notifications.createChannel(this)
+        Notifications.createChannels(this)
         ReminderScheduler.scheduleAll(this)
     }
 }

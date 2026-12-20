@@ -9,6 +9,7 @@ import app.dzen.data.SessionKind
 import app.dzen.data.WeeklyReview
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
@@ -40,9 +41,71 @@ data class CycleStatus(
     val days: List<Boolean?>,
     /** Достигнут последний день цикла — можно решать, что дальше. */
     val reachedEnd: Boolean,
+) {
+    /**
+     * Пора решать: закрепить или продлить. В последний день цикла сначала даём отметить сам день,
+     * поэтому решение появляется после отметки или на следующий день.
+     */
+    val decisionDue: Boolean get() = dayNumber > habit.cycleDays || (reachedEnd && doneToday)
+
+    /** Сколько дней цикла осталось после сегодняшнего. */
+    val daysAhead: Int get() = (habit.cycleDays - dayNumber).coerceAtLeast(0)
+}
+
+/** Часть дня: от неё зависит, какие станции дня уже пройдены и что раскрыто. */
+enum class DayPhase { MORNING, DAY, EVENING }
+
+/** Один день в «ткани недели»: что из записей было сделано. [future] — день ещё не наступил. */
+data class WeaveDay(
+    val date: LocalDate,
+    val future: Boolean,
+    val phoneFree: Boolean,
+    val priorities: Boolean,
+    val cycle: Boolean,
+    /** Перерывов по плану: 0, 1 или 2 (привычка 5). */
+    val breaks: Int,
+    val twoMinute: Int,
+    val reset: Boolean,
+    val screensOff: Boolean,
 )
 
 object Cycle {
+    /** Конец «первого часа» (привычка 1) — после него утро считается прошедшим. */
+    val MORNING_END: LocalTime = LocalTime.of(9, 0)
+
+    fun dayPhase(now: LocalTime, evening: LocalTime): DayPhase = when {
+        now.isBefore(MORNING_END) -> DayPhase.MORNING
+        now.isBefore(evening) -> DayPhase.DAY
+        else -> DayPhase.EVENING
+    }
+
+    /** Семь дней недели с [weekStart] для «ткани недели»: дни после [today] помечены как будущие. */
+    fun weekWeave(
+        weekStart: LocalDate,
+        today: LocalDate,
+        days: List<DayLog>,
+        checks: List<HabitCheck>,
+        habitId: Long?,
+    ): List<WeaveDay> {
+        val byDate = days.associateBy { it.date }
+        val checked = checks.filter { it.habitId == habitId }.map { it.date }.toSet()
+        return (0L until 7L).map { i ->
+            val date = weekStart.plusDays(i)
+            val key = date.toString()
+            val log = byDate[key] ?: DayLog(key)
+            WeaveDay(
+                date = date,
+                future = date.isAfter(today),
+                phoneFree = log.phoneFreeMorning,
+                priorities = listOf(log.p1, log.p2, log.p3).all(String::isNotBlank),
+                cycle = habitId != null && key in checked,
+                breaks = (if (log.break1Done) 1 else 0) + (if (log.break2Done) 1 else 0),
+                twoMinute = log.twoMinuteCount,
+                reset = log.resetPhysical && log.resetDump,
+                screensOff = log.screensOff,
+            )
+        }
+    }
     fun activeHabit(habits: List<Habit>): Habit? = habits.lastOrNull { it.closedDate == null }
 
     fun status(habit: Habit, checks: List<HabitCheck>, today: LocalDate): CycleStatus {

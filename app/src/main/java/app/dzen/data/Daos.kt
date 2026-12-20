@@ -69,6 +69,15 @@ interface PracticeDao {
 
     @Query("SELECT * FROM practice_logs ORDER BY date, createdAt")
     suspend fun allLogs(): List<PracticeLog>
+
+    @Query("SELECT * FROM automaticity_checks ORDER BY date")
+    fun observeChecks(): Flow<List<AutomaticityCheck>>
+
+    @Insert
+    suspend fun insertCheck(check: AutomaticityCheck)
+
+    @Query("SELECT * FROM automaticity_checks ORDER BY date")
+    suspend fun allChecks(): List<AutomaticityCheck>
 }
 
 @Dao

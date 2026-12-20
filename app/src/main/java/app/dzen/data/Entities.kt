@@ -51,6 +51,8 @@ data class Practice(
     val name: String,
     val floorMinutes: Int,
     val createdDate: String,
+    /** Якорь-контекст: «После [чего] / где» — привычка закрепляется через связь с контекстом. */
+    val anchor: String = "",
     val archived: Boolean = false,
 )
 
@@ -116,3 +118,31 @@ data class WindEntry(
     val nextLevel: String,
     val createdAt: Long,
 )
+
+/**
+ * Ежемесячная проверка автоматизма (SRBAI — Self-Report Behavioural Automaticity Index,
+ * Gardner et al. 2012): 4 утверждения, оценка 1–7.
+ */
+@Entity(
+    tableName = "automaticity_checks",
+    foreignKeys = [
+        ForeignKey(
+            entity = Practice::class,
+            parentColumns = ["id"],
+            childColumns = ["practiceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("practiceId")],
+)
+data class AutomaticityCheck(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val practiceId: Long,
+    val date: String,
+    val a1: Int,
+    val a2: Int,
+    val a3: Int,
+    val a4: Int,
+) {
+    fun score(): Double = (a1 + a2 + a3 + a4) / 4.0
+}

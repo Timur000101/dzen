@@ -13,6 +13,7 @@ import androidx.room.RoomDatabase
         PracticeLog::class,
         FireEntry::class,
         WindEntry::class,
+        AutomaticityCheck::class,
     ],
     version = 1,
     exportSchema = true,

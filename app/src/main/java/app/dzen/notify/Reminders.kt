@@ -81,7 +81,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val text = when {
             missed.isNotEmpty() -> {
                 val floors = missed.joinToString { "${it.practice.name} — ${it.practice.floorMinutes} мин" }
-                "Вчера пол не выполнен. Один пропуск почти не мешает привычке — важно вернуться сегодня. Только минимум: $floors."
+                "Вчера пол не выполнен — это нормально. Один пропуск почти не влияет на формирование привычки; важно вернуться. Сегодня только минимум: $floors."
             }
             stats.isNotEmpty() -> {
                 val floors = stats.joinToString { "${it.practice.name} — ${it.practice.floorMinutes} мин" }
@@ -99,9 +99,9 @@ class ReminderReceiver : BroadcastReceiver() {
         val review = snap.reviews.firstOrNull { it.date == today.toString() }
         if (review?.reviewedAt == null) {
             val text = if (Discipline.windRelapse(today, tracked)) {
-                "Учёт затих после хорошего периода — это ветер. Сделай сегодня хотя бы разбор: план, факт, разрыв."
+                "Учёт затих после хорошего периода — так обычно и бывает. Срыв — не рецидив: сделай сегодня хотя бы короткий разбор."
             } else {
-                "Вечерний разбор: что собирался сделать, что сделал на самом деле, и точная форма разрыва."
+                "Две минуты: план и факт в минутах и одна строка — что конкретно помешало или помогло."
             }
             Notifications.show(context, 2, "Земля: вечерний разбор", text)
         }
@@ -112,7 +112,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 context,
                 3,
                 "Ветер: ритуал месяца",
-                "Найди того, чья дисциплина делает твою «началом пути», и попроси нелестную обратную связь.",
+                "Найди того, кто на 1–2 шага впереди в твоём деле, разбери один его приём и попроси обратную связь о работе.",
             )
         }
     }

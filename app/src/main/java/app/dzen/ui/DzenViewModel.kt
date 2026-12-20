@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.dzen.container
+import app.dzen.data.AutomaticityCheck
 import app.dzen.data.DailyReview
 import app.dzen.data.FireEntry
 import app.dzen.data.Practice
@@ -56,6 +57,7 @@ class DzenViewModel(app: Application) : AndroidViewModel(app) {
     val hours = repo.hours.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val fire = repo.fire.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val wind = repo.wind.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val checks = repo.checks.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val settings: StateFlow<Settings> = prefs.settings
     val timer: StateFlow<TimerState?> = prefs.timer
 
@@ -128,8 +130,8 @@ class DzenViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Вода ---
 
-    fun addPractice(name: String, floor: Int) = viewModelScope.launch {
-        repo.addPractice(name.trim(), floor, today.value)
+    fun addPractice(name: String, floor: Int, anchor: String) = viewModelScope.launch {
+        repo.addPractice(name.trim(), floor, anchor.trim(), today.value)
     }
 
     fun updatePractice(p: Practice) = viewModelScope.launch { repo.updatePractice(p) }
@@ -178,6 +180,16 @@ class DzenViewModel(app: Application) : AndroidViewModel(app) {
     fun saveWind(entry: WindEntry) = viewModelScope.launch { repo.saveWind(entry) }
 
     fun deleteWind(entry: WindEntry) = viewModelScope.launch { repo.deleteWind(entry) }
+
+    fun addCheck(practiceId: Long, answers: List<Int>) = viewModelScope.launch {
+        repo.addCheck(
+            AutomaticityCheck(
+                practiceId = practiceId,
+                date = today.value.toString(),
+                a1 = answers[0], a2 = answers[1], a3 = answers[2], a4 = answers[3],
+            ),
+        )
+    }
 
     fun setIdentity(text: String) = prefs.updateSettings { it.copy(identity = text.trim()) }
 

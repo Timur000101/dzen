@@ -12,6 +12,7 @@ data class Snapshot(
     val logs: List<PracticeLog>,
     val fire: List<FireEntry>,
     val wind: List<WindEntry>,
+    val checks: List<AutomaticityCheck>,
 )
 
 class Repository(private val db: DzenDatabase) {
@@ -21,6 +22,7 @@ class Repository(private val db: DzenDatabase) {
     val logs = db.practices().observeLogs()
     val fire = db.fire().observeAll()
     val wind = db.wind().observeAll()
+    val checks = db.practices().observeChecks()
 
     // --- Земля ---
 
@@ -43,10 +45,12 @@ class Repository(private val db: DzenDatabase) {
 
     // --- Вода ---
 
-    suspend fun addPractice(name: String, floorMinutes: Int, today: LocalDate): Long =
+    suspend fun addPractice(name: String, floorMinutes: Int, anchor: String, today: LocalDate): Long =
         db.practices().insert(
-            Practice(name = name, floorMinutes = floorMinutes, createdDate = today.toString()),
+            Practice(name = name, floorMinutes = floorMinutes, anchor = anchor, createdDate = today.toString()),
         )
+
+    suspend fun addCheck(check: AutomaticityCheck) = db.practices().insertCheck(check)
 
     suspend fun updatePractice(practice: Practice) = db.practices().update(practice)
 
@@ -88,6 +92,7 @@ class Repository(private val db: DzenDatabase) {
         logs = db.practices().allLogs(),
         fire = db.fire().all(),
         wind = db.wind().all(),
+        checks = db.practices().allChecks(),
     )
 
     suspend fun exportJson(): String {
@@ -99,7 +104,7 @@ class Repository(private val db: DzenDatabase) {
         root.put("practices", JSONArray(s.practices.map {
             JSONObject()
                 .put("id", it.id).put("name", it.name).put("floorMinutes", it.floorMinutes)
-                .put("createdDate", it.createdDate).put("archived", it.archived)
+                .put("createdDate", it.createdDate).put("anchor", it.anchor).put("archived", it.archived)
         }))
         root.put("practiceLogs", JSONArray(s.logs.map {
             JSONObject()
@@ -128,6 +133,11 @@ class Repository(private val db: DzenDatabase) {
                 .put("month", it.month).put("model", it.model).put("whatTheyDo", it.whatTheyDo)
                 .put("gapRevealed", it.gapRevealed).put("feedback", it.feedback)
                 .put("avoided", it.avoided).put("nextLevel", it.nextLevel)
+        }))
+        root.put("automaticityChecks", JSONArray(s.checks.map {
+            JSONObject()
+                .put("practiceId", it.practiceId).put("date", it.date)
+                .put("a1", it.a1).put("a2", it.a2).put("a3", it.a3).put("a4", it.a4)
         }))
         return root.toString(2)
     }

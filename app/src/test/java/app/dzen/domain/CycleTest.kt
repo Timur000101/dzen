@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 class CycleTest {
     private val today = LocalDate.of(2026, 12, 20)
@@ -113,5 +114,50 @@ class CycleTest {
         assertEquals(1, Cycle.sessionMinutes(0, 45, 40_000))
         assertEquals(30, Cycle.sessionMinutes(0, 45, 30 * 60_000L))
         assertEquals(45, Cycle.sessionMinutes(0, 45, 5 * 3_600_000L))
+    }
+
+    @Test
+    fun `decision is due after the last day is marked or passed`() {
+        val h = habit.copy(startDate = today.minusDays(29).toString())
+        // День 30, ещё не отмечен: сначала даём отметить сам день.
+        assertFalse(Cycle.status(h, emptyList(), today).decisionDue)
+        assertTrue(Cycle.status(h, listOf(check(0)), today).decisionDue)
+        // День 31: решать пора, даже если последний день пропущен.
+        assertTrue(Cycle.status(h, emptyList(), today.plusDays(1)).decisionDue)
+        assertEquals(0, Cycle.status(h, emptyList(), today).daysAhead)
+        assertEquals(20, Cycle.status(habit, emptyList(), today).daysAhead)
+    }
+
+    @Test
+    fun `day phase follows morning end and evening reset`() {
+        val evening = LocalTime.of(21, 30)
+        assertEquals(DayPhase.MORNING, Cycle.dayPhase(LocalTime.of(8, 59), evening))
+        assertEquals(DayPhase.DAY, Cycle.dayPhase(LocalTime.of(9, 0), evening))
+        assertEquals(DayPhase.DAY, Cycle.dayPhase(LocalTime.of(21, 29), evening))
+        assertEquals(DayPhase.EVENING, Cycle.dayPhase(LocalTime.of(21, 30), evening))
+    }
+
+    @Test
+    fun `week weave splits the week by day`() {
+        val monday = Cycle.weekStart(today)
+        val wednesday = monday.plusDays(2)
+        val days = listOf(
+            DayLog(monday.toString(), phoneFreeMorning = true, break1Done = true, break2Done = true, twoMinuteCount = 3),
+            DayLog(wednesday.toString(), p1 = "a", p2 = "b", p3 = "c", break2Done = true, resetPhysical = true, resetDump = true),
+        )
+        val checks = listOf(HabitCheck(1, monday.toString()), HabitCheck(2, wednesday.toString()))
+        val weave = Cycle.weekWeave(monday, wednesday, days, checks, habitId = 1)
+        assertEquals(7, weave.size)
+        assertTrue(weave[0].phoneFree)
+        assertEquals(2, weave[0].breaks)
+        assertEquals(3, weave[0].twoMinute)
+        assertTrue(weave[0].cycle)
+        assertFalse(weave[2].cycle) // отметка другой привычки
+        assertTrue(weave[2].priorities)
+        assertTrue(weave[2].reset)
+        assertEquals(1, weave[2].breaks)
+        assertFalse(weave[2].future)
+        assertTrue(weave[3].future)
+        assertFalse(Cycle.weekWeave(monday, wednesday, days, checks, habitId = null)[0].cycle)
     }
 }

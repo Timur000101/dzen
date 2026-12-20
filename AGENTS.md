@@ -31,8 +31,10 @@ export ANDROID_HOME=$HOME/Library/Android/sdk
 - `data/` — сущности Room, единственный `DzenDao`, `Prefs` (настройки и запущенный таймер в SharedPreferences), `Repository` (экспорт в JSON).
 - `notify/` — `ReminderScheduler` и ресиверы на AlarmManager, каналы и ID уведомлений.
 - `ui/DzenViewModel.kt` — одна ViewModel на все экраны. Экраны — в `ui/screens/`, маршруты — в `ui/DzenRoot.kt`.
-- `ui/Components.kt` — общие компоненты и русские форматтеры (`plural`, `daysText`, `ruDate`). Загляни сюда, прежде чем писать свои.
-- `ui/Habits.kt` — тексты 13 привычек, мифы, источники и `Palette`.
+- `ui/Components.kt` — общие компоненты (`TabPage`, `Sheet`, `PillButton`, `FieldBox`, `SyncedField`, `CheckRow`, `DzenBottomSheet`, диалоги) и русские форматтеры (`plural`, `daysText`, `ruDate`, `ruShort`). Загляни сюда, прежде чем писать свои.
+- `ui/Beads.kt` — бусины, узлы и нить: из них собраны цикл на «Сегодня», кольцо в конце цикла, ткань недели и вердикты на «13».
+- `ui/theme/Theme.kt` — токены дизайна (`DzenColors`, светлая и тёмная палитры) и шрифты: Lora для заголовков и цифр, Golos Text для текста. Файлы шрифтов — в `res/font/`, их лицензии OFL — в `assets/licenses/`.
+- `ui/Habits.kt` — тексты 13 привычек, мифы, источники и `Palette` (доступ к токенам темы).
 
 DI-фреймворка нет: зависимости создаёт `AppContainer` в `DzenApp.kt`.
 
@@ -69,7 +71,8 @@ DI-фреймворка нет: зависимости создаёт `AppContai
 - Строки интерфейса пишутся прямо в Kotlin, в `strings.xml` только название приложения.
 - Имена тестов — на английском, в обратных кавычках: `` `missed yesterday is detected` ``.
 - Комментарий объясняет причину, часто со ссылкой на номер привычки: «привычка 5».
-- Цвета бери из `MaterialTheme.colorScheme` и `Palette`. Проверяй светлую и тёмную темы.
+- Цвета бери из `Palette`: в нём токены дизайна (`bg`, `surface`, `ink`, `thread`, `ember` и другие). `MaterialTheme.colorScheme` собран из тех же токенов и нужен только стандартным компонентам M3. Проверяй светлую и тёмную темы.
+- Шрифты — через `serif(size, weight)` и `sans(size, weight)` из `Theme.kt`, а не через `MaterialTheme.typography`.
 - Версии зависимостей — только в `gradle/libs.versions.toml`.
 
 ## Телефон и релиз

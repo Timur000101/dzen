@@ -2,80 +2,179 @@ package app.dzen.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.dzen.R
 
-// Палитра «тушь и рисовая бумага» с киноварным акцентом.
-private val Ink = Color(0xFF1E1C1A)
-private val Paper = Color(0xFFF6F1E7)
-private val Vermilion = Color(0xFFB5432F)
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF2E2A26),
-    onPrimary = Paper,
-    primaryContainer = Color(0xFFE6DDCB),
-    onPrimaryContainer = Ink,
-    secondary = Vermilion,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF5DAD2),
-    onSecondaryContainer = Color(0xFF3B0D05),
-    tertiary = Color(0xFF3F6E8C),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD6E6F0),
-    onTertiaryContainer = Color(0xFF0C2A3B),
-    background = Paper,
-    onBackground = Ink,
-    surface = Paper,
-    onSurface = Ink,
-    surfaceVariant = Color(0xFFE8E0D2),
-    onSurfaceVariant = Color(0xFF4D4740),
-    outline = Color(0xFF8A8175),
-    outlineVariant = Color(0xFFD3C9B9),
-    surfaceBright = Paper,
-    surfaceDim = Color(0xFFE3DBCC),
-    surfaceContainerLowest = Color(0xFFFFFCF6),
-    surfaceContainerLow = Color(0xFFF2ECE0),
-    surfaceContainer = Color(0xFFEDE6D8),
-    surfaceContainerHigh = Color(0xFFE8E0D1),
-    surfaceContainerHighest = Color(0xFFE2D9C9),
+/**
+ * Токены дизайна «нить и бусины»: серо-зелёная бумага, синяя нить, тлеющий уголёк для таймера.
+ * Имена совпадают с макетом dzen-redesign.pen, чтобы сверять экраны один к одному.
+ */
+@Immutable
+data class DzenColors(
+    val bg: Color,
+    val surface: Color,
+    val sunken: Color,
+    val ink: Color,
+    val ink2: Color,
+    val line: Color,
+    val lineStrong: Color,
+    val thread: Color,
+    val threadSoft: Color,
+    val threadHi: Color,
+    val ember: Color,
+    val emberSoft: Color,
+    val danger: Color,
+    val onThread: Color,
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFE9E1D1),
-    onPrimary = Ink,
-    primaryContainer = Color(0xFF3A352F),
-    onPrimaryContainer = Color(0xFFF1EADC),
-    secondary = Color(0xFFE58A72),
-    onSecondary = Color(0xFF3B0D05),
-    secondaryContainer = Color(0xFF6B2618),
-    onSecondaryContainer = Color(0xFFFFDAD2),
-    tertiary = Color(0xFF9CC3DC),
-    onTertiary = Color(0xFF0C2A3B),
-    tertiaryContainer = Color(0xFF244A60),
-    onTertiaryContainer = Color(0xFFD6E6F0),
-    background = Color(0xFF151413),
-    onBackground = Color(0xFFEAE3D6),
-    surface = Color(0xFF151413),
-    onSurface = Color(0xFFEAE3D6),
-    surfaceVariant = Color(0xFF39342E),
-    onSurfaceVariant = Color(0xFFCFC6B8),
-    outline = Color(0xFF978E81),
-    outlineVariant = Color(0xFF4A443D),
-    surfaceBright = Color(0xFF3A3733),
-    surfaceDim = Color(0xFF151413),
-    surfaceContainerLowest = Color(0xFF0F0E0D),
-    surfaceContainerLow = Color(0xFF1D1B19),
-    surfaceContainer = Color(0xFF211F1D),
-    surfaceContainerHigh = Color(0xFF2B2926),
-    surfaceContainerHighest = Color(0xFF363330),
+val LightDzen = DzenColors(
+    bg = Color(0xFFE9ECE7),
+    surface = Color(0xFFF6F7F4),
+    sunken = Color(0xFFDDE1DB),
+    ink = Color(0xFF1B2220),
+    ink2 = Color(0xFF59625E),
+    line = Color(0xFFC5CBC3),
+    lineStrong = Color(0xFF7E8782),
+    thread = Color(0xFF2E4A7D),
+    threadSoft = Color(0xFFD5DDEA),
+    threadHi = Color(0xFF6A86B6),
+    ember = Color(0xFF9E4017),
+    emberSoft = Color(0xFFF3DCCD),
+    danger = Color(0xFFA23A2A),
+    onThread = Color(0xFFF6F7F4),
+)
+
+val DarkDzen = DzenColors(
+    bg = Color(0xFF111513),
+    surface = Color(0xFF191E1C),
+    sunken = Color(0xFF0C0F0E),
+    ink = Color(0xFFE3E8E3),
+    ink2 = Color(0xFF9AA49F),
+    line = Color(0xFF2C3431),
+    lineStrong = Color(0xFF66716C),
+    thread = Color(0xFF9CB2DE),
+    threadSoft = Color(0xFF22304A),
+    threadHi = Color(0xFFD6E1F5),
+    ember = Color(0xFFF08A4B),
+    emberSoft = Color(0xFF3A2419),
+    danger = Color(0xFFE58A78),
+    onThread = Color(0xFF111513),
+)
+
+val LocalDzenColors = staticCompositionLocalOf { LightDzen }
+
+// Вариативные шрифты: один файл на семейство, начертание задаётся осью wght.
+@OptIn(ExperimentalTextApi::class)
+private fun variable(res: Int, weight: Int) =
+    Font(res, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+
+/** Lora — заголовки и крупные числа. */
+val Serif = FontFamily(variable(R.font.lora, 400), variable(R.font.lora, 500), variable(R.font.lora, 600))
+
+/** Golos Text — весь остальной текст. */
+val Sans = FontFamily(
+    variable(R.font.golos_text, 400),
+    variable(R.font.golos_text, 500),
+    variable(R.font.golos_text, 600),
+)
+
+/** Текст без засечек. [lh] — межстрочный интервал в долях кегля, как в макете. */
+fun sans(size: Number, weight: Int = 400, lh: Double? = null): TextStyle = TextStyle(
+    fontFamily = Sans,
+    fontSize = size.toFloat().sp,
+    fontWeight = FontWeight(weight),
+    lineHeight = lh?.em ?: TextUnit.Unspecified,
+)
+
+fun serif(size: Number, weight: Int = 500, lh: Double? = null): TextStyle = TextStyle(
+    fontFamily = Serif,
+    fontSize = size.toFloat().sp,
+    fontWeight = FontWeight(weight),
+    lineHeight = lh?.em ?: TextUnit.Unspecified,
+)
+
+private fun scheme(c: DzenColors, dark: Boolean) = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    primary = c.thread,
+    onPrimary = c.onThread,
+    primaryContainer = c.threadSoft,
+    onPrimaryContainer = c.thread,
+    inversePrimary = c.threadHi,
+    secondary = c.ember,
+    onSecondary = c.surface,
+    secondaryContainer = c.emberSoft,
+    onSecondaryContainer = c.ember,
+    tertiary = c.thread,
+    onTertiary = c.onThread,
+    tertiaryContainer = c.threadSoft,
+    onTertiaryContainer = c.thread,
+    error = c.danger,
+    onError = c.surface,
+    background = c.bg,
+    onBackground = c.ink,
+    surface = c.bg,
+    onSurface = c.ink,
+    surfaceVariant = c.sunken,
+    onSurfaceVariant = c.ink2,
+    surfaceTint = Color.Transparent,
+    inverseSurface = c.ink,
+    inverseOnSurface = c.bg,
+    outline = c.lineStrong,
+    outlineVariant = c.line,
+    scrim = Color(0xFF0B0F0D),
+    surfaceBright = c.surface,
+    surfaceDim = c.bg,
+    surfaceContainerLowest = c.surface,
+    surfaceContainerLow = c.surface,
+    surfaceContainer = c.surface,
+    surfaceContainerHigh = c.surface,
+    surfaceContainerHighest = c.sunken,
+)
+
+private val baseType = Typography()
+
+private val DzenTypography = Typography(
+    displayLarge = baseType.displayLarge.copy(fontFamily = Serif),
+    displayMedium = baseType.displayMedium.copy(fontFamily = Serif),
+    displaySmall = baseType.displaySmall.copy(fontFamily = Serif),
+    headlineLarge = baseType.headlineLarge.copy(fontFamily = Serif),
+    headlineMedium = baseType.headlineMedium.copy(fontFamily = Serif),
+    headlineSmall = baseType.headlineSmall.copy(fontFamily = Serif, fontWeight = FontWeight.Medium),
+    titleLarge = baseType.titleLarge.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
+    titleMedium = baseType.titleMedium.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
+    titleSmall = baseType.titleSmall.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
+    bodyLarge = baseType.bodyLarge.copy(fontFamily = Sans),
+    bodyMedium = baseType.bodyMedium.copy(fontFamily = Sans),
+    bodySmall = baseType.bodySmall.copy(fontFamily = Sans),
+    labelLarge = baseType.labelLarge.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
+    labelMedium = baseType.labelMedium.copy(fontFamily = Sans),
+    labelSmall = baseType.labelSmall.copy(fontFamily = Sans),
 )
 
 @Composable
 fun DzenTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
-        content = content,
-    )
+    val dark = isSystemInDarkTheme()
+    val colors = if (dark) DarkDzen else LightDzen
+    CompositionLocalProvider(LocalDzenColors provides colors) {
+        MaterialTheme(
+            colorScheme = scheme(colors, dark),
+            typography = DzenTypography,
+            content = content,
+        )
+    }
 }

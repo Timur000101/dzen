@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дзен — 13 привычек: экраны</title>
+<meta name="claude:search" content="Галерея скриншотов Android-приложения «Дзен — 13 привычек» по видео о японских привычках. Пятнадцать экранов телефона в горизонтальной ленте с подписями: день, фокус-таймер, система, неделя, справочник привычек и настройки. Похоже на страницу приложения в магазине или презентацию мобильного интерфейса.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3ede2,#171513);--ink:light-dark(#1e1c1a,#f1ebdf);--soft:light-dark(#5f5850,#b3aa9d);--card:light-dark(#e9e1d2,#24211e);--line:light-dark(#d6ccbb,#3a3530);--acc:light-dark(#b5432f,#e0705a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:32px 20px 8px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;margin:0 0 10px}
+header p{margin:0;max-width:68ch;color:var(--soft)}
+nav{max-width:1240px;margin:0 auto;padding:16px 20px 4px;display:flex;flex-wrap:wrap;gap:8px}
+nav button{font:500 15px/1 "Golos Text",system-ui,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer}
+nav button[aria-current=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.strip{display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;padding:20px max(20px,calc((100vw - 1240px)/2 + 20px)) 12px;scroll-padding-inline:max(20px,calc((100vw - 1240px)/2 + 20px));scrollbar-width:thin}
+figure{flex:none;margin:0;scroll-snap-align:start;width:min(300px,78vw)}
+figure img{display:block;width:100%;height:auto;aspect-ratio:720/1600;border-radius:28px;border:6px solid var(--ink);background:var(--card)}
+figcaption{padding:14px 4px 0}
+.tag{font-size:13px;color:var(--acc);font-weight:700}
+figcaption b{display:block;font-size:18px;line-height:1.25;margin:2px 0 4px}
+figcaption span{display:block;font-size:15px;color:var(--soft)}
+.ctrl{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:flex;align-items:center;gap:12px}
+.ctrl button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer}
+#count{font-variant-numeric:tabular-nums;color:var(--soft)}
+footer{max-width:1240px;margin:0 auto;padding:0 20px 40px;color:var(--soft);font-size:14px}
+@media (prefers-reduced-motion:reduce){.strip{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>Дзен — 13 привычек</h1>
+<p>Пятнадцать экранов Android-приложения по видео «13 японских привычек, чтобы улучшить жизнь». Каждая привычка из видео — отдельный блок, с проверкой фактов. Данные демонстрационные: четверг, 24 декабря, 14-й день цикла.</p>
+</header>
+<nav id="tabs" aria-label="Вкладки приложения"></nav>
+<div class="strip" id="strip" tabindex="0" aria-label="Скриншоты"></div>
+<div class="ctrl">
+<button id="prev" aria-label="Предыдущий экран">←</button>
+<button id="next" aria-label="Следующий экран">→</button>
+<span id="count"></span>
+</div>
+<footer>Снято на эмуляторе Android 15 (API 35), release-сборка приложения.</footer>
+<script>
+{
+const shots = [
+  ["01_day_top", "Сегодня", "Цикл одной привычки и первый час", "День 14 из 30: одиннадцать отмеченных дней и два возвращения после пропуска. Ниже — утро без телефона и ровно три дела.", "привычки 3 и 1"],
+  ["02_day_mid", "Сегодня", "Перерывы и правило двух минут", "Два 20-минутных перерыва на сегодня и завтра — как встречи, которые нельзя отменить. Счётчик дел, сделанных сразу.", "привычки 5 и 10"],
+  ["03_day_evening", "Сегодня", "Вечерний сброс", "Физический сброс, выгрузка из головы, экраны выключены, тихое одобрение себе в конце дня.", "привычка 8"],
+  ["04_focus", "Фокус", "Таймер и минуты за неделю", "Однозадачность 45, глубокая работа 90, отдых 20, тишина 15 минут. Сессии записываются.", "привычки 11, 5, 12"],
+  ["05_focus_running", "Фокус", "Идёт тишина", "Отсчёт до точного сигнала: телефон можно отложить экраном вниз.", "привычка 12"],
+  ["06_system_env", "Система", "Среда раньше силы воли", "Изменения среды с пометкой «трение» или «видимость».", "привычка 2"],
+  ["07_system_rules", "Система", "Решения, принятые заранее", "Готовые правила вместо ежедневного торга с собой.", "привычка 9"],
+  ["08_system_stop", "Система", "Стоп-лист", "В работе только один пункт; прекращённое уходит вниз с датой.", "привычка 4"],
+  ["09_system_goals", "Система", "Тихие цели", "Цели, о которых не рассказываешь до результата. Кнопки «поделиться» нет.", "привычка 6"],
+  ["10_week_top", "Неделя", "Факты недели", "Несколько чисел из записей, чтобы обзор опирался на данные, а не на ощущения.", "привычка 7"],
+  ["11_week_honesty", "Неделя", "Честность в тишине", "Один из четырёх вопросов видео; запись по желанию. Прогулка в одиночестве.", "привычки 13 и 12"],
+  ["12_habits_top", "13", "Как пользоваться и пройденные циклы", "Прошлый цикл закрепился: автоматизм 5,5 из 7 по шкале SRBAI.", "все привычки"],
+  ["13_habit_open", "13", "Привычка: видео и исследования", "Что говорит видео, что делать, что говорят исследования и насколько точен японский образ.", "привычка 5"],
+  ["14_myths", "13", "Чего приложение не утверждает", "Утверждения видео, которые не подтверждаются: 30 дней, «пик мозга», 90+20 и другие.", "фактчек"],
+  ["15_settings", "Настройки", "Напоминания и данные", "Вечерний сброс, день и время обзора, перерывы. Утреннего напоминания нет намеренно.", "настройки"],
+];
+const strip = document.getElementById("strip");
+const tabs = document.getElementById("tabs");
+const count = document.getElementById("count");
+strip.innerHTML = shots.map(([f, tab, title, text, tag], i) =>
+  `<figure id="s${i}"><img src="${f}.jpg" width="720" height="1600" loading="${i < 4 ? "eager" : "lazy"}" alt="Экран «${tab}»: ${title}">` +
+  `<figcaption><div class="tag">${tab} · ${tag}</div><b>${title}</b><span>${text}</span></figcaption></figure>`).join("");
+const tabNames = [...new Set(shots.map(s => s[1]))];
+tabs.innerHTML = tabNames.map(t => `<button type="button" data-tab="${t}">${t}</button>`).join("");
+const figs = [...strip.querySelectorAll("figure")];
+let cur = 0;
+const go = i => {
+  cur = Math.max(0, Math.min(figs.length - 1, i));
+  strip.scrollTo({ left: figs[cur].offsetLeft - figs[0].offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+};
+const sync = () => {
+  const x = strip.scrollLeft + figs[0].offsetLeft;
+  let best = 0;
+  figs.forEach((f, i) => { if (Math.abs(f.offsetLeft - x) < Math.abs(figs[best].offsetLeft - x)) best = i; });
+  cur = best;
+  count.textContent = `${cur + 1} / ${figs.length}`;
+  const tab = shots[cur][1];
+  tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
+};
+let raf = 0;
+strip.addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); });
+document.getElementById("prev").addEventListener("click", () => go(cur - 1));
+document.getElementById("next").addEventListener("click", () => go(cur + 1));
+tabs.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (t) go(shots.findIndex(s => s[1] === t.dataset.tab));
+});
+addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") { e.preventDefault(); go(cur + 1); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); go(cur - 1); }
+});
+sync();
+}
+</script>
+</body>
+</html>

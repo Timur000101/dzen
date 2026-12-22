@@ -8,10 +8,10 @@
 <img src="docs/screenshots/01_day_top.jpg" width="200" alt="Сегодня: цикл одной привычки">
 <img src="docs/screenshots/04_focus.jpg" width="200" alt="Фокус">
 <img src="docs/screenshots/10_week_top.jpg" width="200" alt="Неделя">
-<img src="docs/screenshots/13_habit_open.jpg" width="200" alt="Привычка: видео и исследования">
+<img src="docs/screenshots/12_habits_top.jpg" width="200" alt="13 привычек">
 </p>
 
-Все 15 экранов — в [docs/screenshots/](docs/screenshots/) (откройте `index.html` в браузере, чтобы листать с подписями). Данные на скриншотах демонстрационные.
+Все 17 экранов — в [docs/screenshots/](docs/screenshots/) (откройте `index.html` в браузере, чтобы листать с подписями). Данные на скриншотах демонстрационные.
 
 ## Как устроено
 
@@ -58,7 +58,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
 cp app/build/outputs/apk/release/app-release.apk dist/dzen-13-habits.apk
 ```
 
-Стек: Kotlin 2.1, Jetpack Compose (Material 3), Room, Navigation Compose, AlarmManager. Минимальная версия — SDK 26, целевая — 35. Данные хранятся только на устройстве, их можно выгрузить в JSON в настройках. Шрифты Lora и Golos Text (лицензия OFL) лежат внутри APK: загружаемые шрифты требовали бы сети.
+Стек: Kotlin 2.1, Jetpack Compose (Material 3), Room, Navigation Compose, AlarmManager. Минимальная версия — SDK 26, целевая — 35. Данные хранятся только на устройстве, их можно выгрузить в JSON в настройках. Шрифт Rubik (лицензия OFL) и значки Lucide (ISC) лежат внутри APK: загружаемые шрифты требовали бы сети. Стиль один — «Ночь»: приложение тёмное при любой теме телефона.
 
 ## История
 

@@ -404,4 +404,21 @@ class CycleTest {
         assertFalse(d.isEmpty)
         assertTrue(Cycle.dayRecord(LocalDate.of(2026, 12, 17), r).isEmpty)
     }
+
+    @Test
+    fun `last days end with today and keep misses`() {
+        val s = Cycle.status(habit, listOf(1L, 2L, 4L).map(::check), today)
+        val strip = Cycle.lastDays(s, today)
+        assertEquals(today.minusDays(6), strip.first().first)
+        assertEquals(today, strip.last().first)
+        // 6 и 5 дней назад — пропуски, 4 — отмечен, 3 — пропуск, 2 и 1 — отмечены, сегодня ещё открыто.
+        assertEquals(listOf(false, false, true, false, true, true, null), strip.map { it.second })
+    }
+
+    @Test
+    fun `last days before the cycle start are empty`() {
+        val young = habit.copy(startDate = today.minusDays(1).toString())
+        val strip = Cycle.lastDays(Cycle.status(young, listOf(check(1), check(0)), today), today)
+        assertEquals(listOf(null, null, null, null, null, true, true), strip.map { it.second })
+    }
 }

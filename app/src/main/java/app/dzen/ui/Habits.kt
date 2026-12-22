@@ -1,51 +1,34 @@
 package app.dzen.ui
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
-import app.dzen.ui.theme.LocalDzenColors
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.dzen.ui.theme.Palette
 
-/**
- * Токены дизайна (dzen-redesign.pen) для текущей темы. То, чего нет в MaterialTheme.colorScheme:
- * нить, уголёк таймера, «утопленная» подложка и сильная линия.
- */
-object Palette {
-    val bg: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.bg
-    val surface: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.surface
-    val sunken: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.sunken
-    val ink: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.ink
-    val ink2: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.ink2
-    val line: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.line
-    val lineStrong: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.lineStrong
-    val thread: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.thread
-    val threadSoft: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.threadSoft
-    val threadHi: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.threadHi
-    val ember: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.ember
-    val emberSoft: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.emberSoft
-    val danger: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.danger
-    val onThread: Color @Composable @ReadOnlyComposable get() = LocalDzenColors.current.onThread
-}
-
-/** Что говорят исследования. На экране — бусина: полная, наполовину или пустая. */
-enum class Verdict(val label: String) {
-    GOOD("подтверждается"),
-    PARTLY("частично"),
-    WEAK("слабые данные"),
+/** Что говорят исследования. На экране — плашка с цветной точкой. */
+enum class Verdict(val label: String, val color: Color) {
+    GOOD("подтверждается", Palette.green),
+    PARTLY("частично", Palette.yellow),
+    WEAK("слабые данные", Palette.ember),
 }
 
 /** Точность японского образа — по таблице в docs/factcheck-japan.md. */
-enum class ImageAccuracy(val label: String) {
-    TRUE("верно"),
-    PARTLY("частично"),
-    DISTORTED("искажено"),
-    NOT_FOUND("не найдено"),
+enum class ImageAccuracy(val label: String, val color: Color) {
+    TRUE("верно", Palette.green),
+    PARTLY("частично", Palette.yellow),
+    DISTORTED("искажено", Palette.ember),
+    NOT_FOUND("не найдено", Palette.ember),
     /** Японского термина нет, только образ. */
-    METAPHOR("просто образ"),
+    METAPHOR("просто образ", Palette.muted),
 }
 
 data class VideoHabit(
     val n: Int,
     val title: String,
+    /** Короткое имя и суть для списка. */
+    val short: String,
+    val gist: String,
+    val icon: ImageVector,
+    val color: Color,
     /** Таймкод в видео. */
     val time: String,
     /** Где в приложении. */
@@ -75,6 +58,10 @@ object Habits {
         VideoHabit(
             n = 1,
             title = "Владей первым часом",
+            short = "Первый час",
+            gist = "Первые 30 минут без телефона",
+            icon = Lucide.Sunrise,
+            color = Palette.blue,
             time = "01:11",
             where = "Сегодня → Первый час",
             video = "Важно не время подъёма — культ 5 утра, по словам автора, не работает, — а то, что ты делаешь в первый час. " +
@@ -92,6 +79,10 @@ object Habits {
         VideoHabit(
             n = 2,
             title = "Среда раньше силы воли",
+            short = "Среда",
+            gist = "Нужное — на виду, лишнее — убрать",
+            icon = Lucide.House,
+            color = Palette.blue,
             time = "03:20",
             where = "Система → Среда",
             video = "Поведение определяется тем, что доступно, а не характером. «Это не сила воли, это инженерия»: трение для трат, видимость для накоплений.",
@@ -108,6 +99,10 @@ object Habits {
         VideoHabit(
             n = 3,
             title = "Одна вещь за раз",
+            short = "Одна вещь за раз",
+            gist = "Одна привычка на весь цикл",
+            icon = Lucide.Orbit,
+            color = Palette.violet,
             time = "05:28",
             where = "Сегодня → цикл",
             video = "Самая скучная привычка. Около 30 дней повторения — и складывается автоматизм; пять привычек сразу — «пять обновлений на старом компьютере».",
@@ -123,6 +118,10 @@ object Habits {
         VideoHabit(
             n = 4,
             title = "Стратегический отказ",
+            short = "Стоп-лист",
+            gist = "Убрать одно лишнее дело",
+            icon = Lucide.OctagonX,
+            color = Palette.red,
             time = "07:16",
             where = "Система → Стоп-лист",
             video = "Научиться отказываться важнее, чем начинать. Каждое лишнее обязательство — фоновое приложение, которое садит батарею.",
@@ -138,6 +137,10 @@ object Habits {
         VideoHabit(
             n = 5,
             title = "Отдых раньше работы",
+            short = "Отдых по плану",
+            gist = "Два перерыва по 20 минут",
+            icon = Lucide.Leaf,
+            color = Palette.green,
             time = "09:11",
             where = "Сегодня → Отдых по плану, Фокус",
             video = "Лучшие отдыхают до того, как устанут. Без восстановления производительность обрушивается — и это принимают за лень.",
@@ -154,6 +157,10 @@ object Habits {
         VideoHabit(
             n = 6,
             title = "Планы при себе",
+            short = "Тихие цели",
+            gist = "Цель — записать, не объявлять",
+            icon = Lucide.Feather,
+            color = Palette.green,
             time = "10:56",
             where = "Система → Тихие цели",
             video = "Рассказ о цели даёт преждевременное ощущение завершённости: одобрение окружающих мозг принимает за прогресс. Тихие цели «горят на собственном топливе».",
@@ -169,6 +176,10 @@ object Habits {
         VideoHabit(
             n = 7,
             title = "Еженедельный обзор",
+            short = "Обзор недели",
+            gist = "Три вопроса в воскресенье",
+            icon = Lucide.CalendarDays,
+            color = Palette.blue,
             time = "12:39",
             where = "Неделя",
             video = "Ежедневный обзор рождает тревогу, ежегодный бесполезен. Семи дней достаточно, чтобы увидеть паттерны и поймать проблему до кризиса.",
@@ -185,6 +196,10 @@ object Habits {
         VideoHabit(
             n = 8,
             title = "Вечерний сброс",
+            short = "Вечерний сброс",
+            gist = "Порядок, список на завтра",
+            icon = Lucide.Moon,
+            color = Palette.pink,
             time = "14:17",
             where = "Сегодня → Вечерний сброс",
             video = "Утро определяется вечером.",
@@ -202,6 +217,10 @@ object Habits {
         VideoHabit(
             n = 9,
             title = "Решения заранее",
+            short = "Решения заранее",
+            gist = "Правило вместо выбора",
+            icon = Lucide.Route,
+            color = Palette.yellow,
             time = "16:09",
             where = "Система → Предрешения",
             video = "Важные решения мы принимаем в худшие моменты — голодными, уставшими, раздражёнными. Запас «решательной способности» конечен.",
@@ -218,6 +237,10 @@ object Habits {
         VideoHabit(
             n = 10,
             title = "Правило двух минут",
+            short = "Две минуты",
+            gist = "Короткое дело — сразу",
+            icon = Lucide.Timer,
+            color = Palette.yellow,
             time = "18:03",
             where = "Сегодня → Правило двух минут",
             video = "Хаос — это накопление крошечных отложенных дел. Незавершённые мелочи оставляют «когнитивный осадок».",
@@ -233,6 +256,10 @@ object Habits {
         VideoHabit(
             n = 11,
             title = "Однозадачность",
+            short = "Однозадачность",
+            gist = "Одна задача, таймер",
+            icon = Lucide.Flame,
+            color = Palette.ember,
             time = "19:52",
             where = "Фокус → Однозадачность",
             video = "Многозадачность — это быстрые переключения, и каждое дорого стоит.",
@@ -248,6 +275,10 @@ object Habits {
         VideoHabit(
             n = 12,
             title = "Намеренное одиночество",
+            short = "Время наедине",
+            gist = "15 минут без людей и экрана",
+            icon = Lucide.Footprints,
+            color = Palette.violet,
             time = "21:28",
             where = "Фокус → Тишина, Неделя",
             video = "Самая непопулярная привычка. Через 10–15 минут тишины сначала приходит дискомфорт, потом всплывают мысли, решения и подавленные чувства.",
@@ -264,6 +295,10 @@ object Habits {
         VideoHabit(
             n = 13,
             title = "Честность с собой в тишине",
+            short = "Честность",
+            gist = "Один честный вопрос себе",
+            icon = Lucide.MessageQuestion,
+            color = Palette.pink,
             time = "23:46",
             where = "Неделя → Честность",
             video = "Фундамент остальных двенадцати. Не дневник, не терапия, не разговор с другом — взгляд на себя при нулевой аудитории.",

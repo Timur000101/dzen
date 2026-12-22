@@ -238,9 +238,14 @@ fun DayGrid(beads: List<BeadKind>, modifier: Modifier = Modifier) {
         val radius = CornerRadius(6.dp.toPx())
         beads.forEachIndexed { i, kind ->
             val at = Offset(i % perRow * (cell.width + gap), i / perRow * (cell.height + gap))
-            if (kind == BeadKind.TODAY) {
+            if (kind.isToday) {
+                // Сегодня — контур, а отмеченное сегодня — тот же контур с заливкой внутри.
                 val w = 2.dp.toPx()
                 drawRoundRect(Color.White, at + Offset(w / 2, w / 2), Size(cell.width - w, cell.height - w), CornerRadius(5.dp.toPx()), style = Stroke(w))
+                if (kind.isDone) {
+                    val inset = 2 * w
+                    drawRoundRect(Color.White, at + Offset(inset, inset), Size(cell.width - 2 * inset, cell.height - 2 * inset), CornerRadius(2.dp.toPx()))
+                }
             } else {
                 val color = when (kind) {
                     BeadKind.MISSED -> Palette.shade

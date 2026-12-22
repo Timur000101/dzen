@@ -16,16 +16,21 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -131,6 +136,8 @@ fun plural(n: Int, one: String, few: String, many: String): String {
 
 fun daysText(n: Int) = "$n ${plural(n, "день", "дня", "дней")}"
 
+fun ruDayOfWeek(day: Int): String = listOf("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье")[(day - 1).coerceIn(0, 6)]
+
 fun ruDayOfWeekAcc(day: Int): String = listOf("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")[(day - 1).coerceIn(0, 6)]
 
 /** «пн» … «вс». */
@@ -176,6 +183,8 @@ fun TabPage(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                // В альбомной ориентации панель навигации бывает сбоку.
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
                 .imePadding()
                 .verticalScroll(scroll)
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + outer.calculateBottomPadding()),
@@ -498,14 +507,14 @@ fun CheckRow(
 
 /** Переключатель 52×32: фиолетовая дорожка, белый бегунок. */
 @Composable
-fun DzenSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun DzenSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true, dim: Boolean = !enabled) {
     val x by animateDpAsState(if (checked) 24.dp else 4.dp, label = "knob")
     val track by animateColorAsState(if (checked) Palette.violet else Color(0xFF3A3A3A), label = "track")
     Box(
         Modifier
             .minimumInteractiveComponentSize()
             .size(52.dp, 32.dp)
-            .alpha(if (enabled) 1f else 0.4f)
+            .alpha(if (dim) 0.4f else 1f)
             .clip(CircleShape)
             .background(track)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
@@ -840,11 +849,19 @@ fun ConfirmDialog(
 
 /** Выбор из нескольких: дни недели, трение или видимость. Выбранный — белый. */
 @Composable
-fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, height: Dp = 46.dp) {
+fun ChoiceChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = 46.dp,
+    dim: Boolean = !enabled,
+) {
     Box(
         modifier
             .height(height)
-            .alpha(if (enabled) 1f else 0.4f)
+            .alpha(if (dim) 0.4f else 1f)
             .clip(CircleShape)
             .background(if (selected) Color.White else Palette.raise)
             .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick),

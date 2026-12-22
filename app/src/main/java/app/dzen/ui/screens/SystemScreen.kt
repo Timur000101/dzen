@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.dzen.data.EnvKind
@@ -306,12 +307,12 @@ private fun CurrentStop(vm: DzenViewModel, item: StopItem, today: LocalDate) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.text, style = display(22, lh = 1.3), color = Color.White)
-                // Дату начала работы база не хранит, поэтому считаем с того дня, когда пункт появился в списке.
-                Text("в списке с ${ruDate(since)}", style = sans(13), color = Palette.onColor)
+                Text("с ${ruDate(since)}", style = sans(13), color = Palette.onColor)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("$days", style = display(36, 500, 1.0), color = Color.White)
-                Text(plural(days, "день", "дня", "дней"), style = sans(13), color = Palette.onColor)
+                // Дату начала работы база не хранит, поэтому число — о днях в списке, а не о днях без привычки.
+                Text(plural(days, "день", "дня", "дней") + "\nв списке", style = sans(13), color = Palette.onColor, textAlign = TextAlign.End)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

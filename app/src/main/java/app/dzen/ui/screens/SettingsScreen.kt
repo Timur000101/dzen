@@ -129,8 +129,10 @@ fun SettingsScreen(vm: DzenViewModel, nav: NavController) {
                             ChoiceChip(
                                 d,
                                 settings.weeklyDay == i + 1,
-                                { if (on) vm.updateSettings { it.copy(weeklyDay = i + 1) } },
+                                { vm.updateSettings { it.copy(weeklyDay = i + 1) } },
                                 Modifier.weight(1f),
+                                enabled = on,
+                                dim = false,
                             )
                         }
                     }
@@ -240,7 +242,7 @@ private fun SwitchCard(title: String, hint: String, checked: Boolean, enabled: B
             Text(title, style = sans(16, 500), color = Palette.text)
             Text(hint, style = sans(13, lh = 1.4), color = Palette.muted)
         }
-        DzenSwitch(checked, { if (enabled) onChange(it) })
+        DzenSwitch(checked, onChange, enabled = enabled, dim = false)
     }
 }
 

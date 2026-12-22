@@ -253,15 +253,21 @@ private fun PastCycle(h: Habit, checks: List<HabitCheck>, score: Double?) {
             Text(h.name, style = sans(17, 600), color = Palette.text)
             val period = if (YearMonth.from(start) == YearMonth.from(end)) ruMonthName(start) else ruRange(start, end, short = true)
             Text("$period · ${status.doneDays} из ${h.cycleDays}", style = sans(13), color = Palette.muted)
-            val adopted = h.outcome == HabitOutcome.ADOPTED
-            Text(
-                listOfNotNull(
-                    if (adopted) "Закрепилась" else "Не подошла",
-                    score?.let { "автоматизм ${ruDecimal(it)} из 7" },
-                ).joinToString(" · "),
-                style = sans(13, 600),
-                color = if (adopted) Palette.green else Palette.muted,
+            val verdict = listOfNotNull(
+                when (h.outcome) {
+                    HabitOutcome.ADOPTED -> "Закрепилась"
+                    HabitOutcome.DROPPED -> "Не подошла"
+                    null -> null
+                },
+                score?.let { "автоматизм ${ruDecimal(it)} из 7" },
             )
+            if (verdict.isNotEmpty()) {
+                Text(
+                    verdict.joinToString(" · "),
+                    style = sans(13, 600),
+                    color = if (h.outcome == HabitOutcome.ADOPTED) Palette.green else Palette.muted,
+                )
+            }
         }
     }
 }

@@ -34,10 +34,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -67,6 +69,7 @@ import app.dzen.ui.Section
 import app.dzen.ui.Sheet
 import app.dzen.ui.TabPage
 import app.dzen.ui.hhmm
+import app.dzen.ui.ruDayOfWeek
 import app.dzen.ui.ruDayOfWeekAcc
 import app.dzen.ui.ruDow
 import app.dzen.ui.ruRange
@@ -154,7 +157,20 @@ private sealed interface Mark {
     data object Future : Mark
 }
 
-private class WeaveRow(val label: String, val color: Color, val total: String, val marks: List<Mark>)
+private class WeaveRow(val label: String, val color: Color, val total: String, val marks: List<Mark>) {
+    /** Для TalkBack: итог и каждый прошедший день, раз клетки сами ничего не говорят. */
+    fun describe(week: List<WeaveDay>): String {
+        val days = week.zip(marks).mapNotNull { (day, mark) ->
+            val value = when (mark) {
+                is Mark.Count -> "${mark.n}"
+                is Mark.Fill -> if (mark.part >= 1f) "да" else if (mark.part > 0f) "наполовину" else "нет"
+                Mark.Future -> return@mapNotNull null
+            }
+            "${ruDayOfWeek(day.date.dayOfWeek.value)} — $value"
+        }
+        return "${label.replace("\u00AD", "")}: ${total.replace("/", " из ")}. ${days.joinToString(", ")}"
+    }
+}
 
 @Composable
 private fun Weave(week: List<WeaveDay>, f: WeekFacts) {
@@ -187,7 +203,7 @@ private fun Weave(week: List<WeaveDay>, f: WeekFacts) {
                 }
                 rows.forEach { row ->
                     Row(
-                        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${row.label.replace("\u00AD", "")}: ${row.total}" },
+                        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = row.describe(week) },
                         horizontalArrangement = Arrangement.spacedBy(GAP),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -206,14 +222,31 @@ private fun Weave(week: List<WeaveDay>, f: WeekFacts) {
             size = 13,
         )
         if (!noTimer) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                timers.forEach { (kind, label) ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Palette.well).padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(1.dp),
-                    ) {
-                        Text(shortMinutes(f.minutes[kind] ?: 0), style = sans(15, 600), color = Palette.text, maxLines = 1)
-                        Text(label, style = sans(12), color = Palette.muted, maxLines = 1)
+            TimerTotals(timers.map { (kind, label) -> shortMinutes(f.minutes[kind] ?: 0) to label })
+        }
+    }
+}
+
+/** Минуты по режимам: четыре плитки в ряд, а если текст в них не помещается — по две. */
+@Composable
+private fun TimerTotals(tiles: List<Pair<String, String>>) {
+    val measurer = rememberTextMeasurer()
+    val value = sans(15, 600)
+    val caption = sans(12)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val inner = with(LocalDensity.current) { ((maxWidth - 6.dp * 3) / 4 - 10.dp * 2).toPx() }
+        val fits = tiles.all { (v, c) -> measurer.measure(v, value).size.width <= inner && measurer.measure(c, caption).size.width <= inner }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            tiles.chunked(if (fits) 4 else 2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { (v, c) ->
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Palette.well).padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                        ) {
+                            Text(v, style = value, color = Palette.text, maxLines = 1)
+                            Text(c, style = caption, color = Palette.muted, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -245,7 +278,7 @@ private fun WeaveCell(mark: Mark, color: Color, size: Dp) {
                 // Чем больше двухминуток, тем ярче клетка; с пяти — полная яркость.
                 val alpha = listOf(0.3f, 0.5f, 0.65f, 0.8f, 1f)[(mark.n - 1).coerceAtMost(4)]
                 Box(Modifier.fillMaxWidth().fillMaxHeight().background(color.copy(alpha = alpha)), contentAlignment = Alignment.Center) {
-                    Text("${mark.n}", style = sans(13, 600), color = if (mark.n >= 4) Palette.bg else Color.White, maxLines = 1)
+                    Text("${mark.n}", style = sans(13, 600), color = if (mark.n >= 2) Palette.bg else Color.White, maxLines = 1)
                 }
             }
             Mark.Future -> Unit

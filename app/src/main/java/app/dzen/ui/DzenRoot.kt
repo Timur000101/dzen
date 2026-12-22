@@ -115,6 +115,7 @@ private fun TabBar(route: String?, timer: TimerState?, onSelect: (String) -> Uni
     ) {
         BoxWithConstraints(Modifier.weight(1f)) {
             // Если с подписью остальным вкладкам не хватает места, остаются одни значки.
+            // На узком экране так бывает и во время таймера: раскрытый шар с остатком важнее подписи.
             val labeled = maxWidth >= 250.dp
             Row(
                 Modifier

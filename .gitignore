@@ -11,3 +11,4 @@ build/
 !dist/*.apk
 .claude/*
 !.claude/agents/
+!.claude/skills/

@@ -309,6 +309,15 @@ private fun Weave(week: List<WeaveDay>, f: WeekFacts, today: LocalDate, onDay: (
             Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            // Привычку могли начать заново под тем же именем — тогда называем её один раз.
+            val names = f.habits.map { "«${it.name}»" }.distinct()
+            if (names.isNotEmpty()) {
+                Text(
+                    (if (names.size == 1) "Привычка цикла: " else "Привычки цикла: ") + names.joinToString(", затем "),
+                    style = sans(13, lh = 1.4),
+                    color = Palette.ink,
+                )
+            }
             val timer = SessionKind.entries.mapNotNull { k -> f.minutes[k]?.takeIf { it > 0 }?.let { "${k.title.lowercase()} ${formatMinutes(it)}" } }
             Text(
                 if (timer.isEmpty()) "Таймер: сессий не было" else "Таймер: " + timer.joinToString(" · "),

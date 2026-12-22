@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.dzen.data.EnvChange
 import app.dzen.data.Session
 import app.dzen.domain.DayCycle
 import app.dzen.domain.DayRecord
@@ -63,6 +64,8 @@ fun DayRecordSheet(record: DayRecord, today: LocalDate, onDismiss: () -> Unit) {
             if (record.sessions.isEmpty()) HintText("Сессий не было")
             record.sessions.forEach { SessionLine(it) }
         }
+        // Среду меняют изредка, поэтому без записей группы нет: иначе «не менялась» стояло бы почти в каждом дне.
+        if (record.env.isNotEmpty()) Group("Среда") { record.env.forEach { EnvLine(it) } }
         Group("Вечерний сброс") {
             MarkLine("Порядок вокруг", log.resetPhysical)
             MarkLine("Выгрузка из головы", log.resetDump)
@@ -104,6 +107,16 @@ private fun MarkLine(text: String, done: Boolean, on: String = "отмечено
     ) {
         BeadGlyph(if (done) BeadKind.DONE else BeadKind.MISSED, 16.dp, Modifier.padding(top = 3.dp), check = false)
         Text(text, style = sans(15, lh = 1.4), color = Palette.ink, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Изменение среды в том же виде, что и на вкладке «Система». */
+@Composable
+private fun EnvLine(e: EnvChange) {
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BodyText(e.change.ifBlank { e.obstacle })
+        val was = if (e.obstacle.isNotBlank() && e.change.isNotBlank()) " · было: ${e.obstacle}" else ""
+        Text(e.kind.title.lowercase() + was, style = sans(12, lh = 1.3), color = Palette.ink2)
     }
 }
 

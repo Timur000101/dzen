@@ -24,6 +24,8 @@ data class WeekFacts(
     val cycleDays: Int,
     /** Сколько прошедших дней недели шёл цикл — только их можно было отметить. */
     val cycleElapsed: Int,
+    /** Привычки, чьи циклы шли на этой неделе, по порядку: чтобы было видно, о чём число отметок. */
+    val habits: List<Habit>,
     val breaksTaken: Int,
     val twoMinute: Int,
     val minutes: Map<SessionKind, Int>,
@@ -68,8 +70,8 @@ data class WeaveDay(
     val before: Boolean,
     val phoneFree: Boolean,
     val priorities: Boolean,
-    /** true — отмечен, false — нет, null — в этот день цикл не шёл. */
-    val cycle: Boolean?,
+    /** Циклы, которые шли в этот день, см. [Cycle.cyclesOn]. */
+    val cycles: List<DayCycle>,
     /** Перерывов по плану: 0, 1 или 2 (привычка 5). */
     val breaks: Int,
     val twoMinute: Int,
@@ -78,6 +80,9 @@ data class WeaveDay(
 ) {
     /** День идёт в счёт итогов недели. */
     val counted: Boolean get() = !future && !before
+
+    /** true — отмечен, false — нет, null — в этот день цикл не шёл. */
+    val cycle: Boolean? get() = if (cycles.isEmpty()) null else cycles.any { it.done }
 }
 
 /** Записи, из которых складывается история по дням. */
@@ -100,8 +105,10 @@ data class DayRecord(
     val cycles: List<DayCycle>,
     /** По порядку начала. */
     val sessions: List<Session>,
+    /** Изменения среды (привычка 2) по порядку записи. */
+    val env: List<EnvChange>,
 ) {
-    val isEmpty: Boolean get() = Cycle.isBlank(log) && cycles.none { it.done } && sessions.isEmpty()
+    val isEmpty: Boolean get() = Cycle.isBlank(log) && cycles.none { it.done } && sessions.isEmpty() && env.isEmpty()
 }
 
 object Cycle {
@@ -133,14 +140,13 @@ object Cycle {
             val date = weekStart.plusDays(i)
             val key = date.toString()
             val log = byDate[key] ?: DayLog(key)
-            val cycles = cyclesOn(date, habits, checks)
             WeaveDay(
                 date = date,
                 future = date.isAfter(today),
                 before = date.isBefore(from),
                 phoneFree = log.phoneFreeMorning,
                 priorities = listOf(log.p1, log.p2, log.p3).all(String::isNotBlank),
-                cycle = if (cycles.isEmpty()) null else cycles.any { it.done },
+                cycles = cyclesOn(date, habits, checks),
                 breaks = (if (log.break1Done) 1 else 0) + (if (log.break2Done) 1 else 0),
                 twoMinute = log.twoMinuteCount,
                 reset = log.resetPhysical && log.resetDump,
@@ -172,6 +178,7 @@ object Cycle {
             log = records.days.firstOrNull { it.date == key } ?: DayLog(key),
             cycles = cyclesOn(date, records.habits, records.checks),
             sessions = records.sessions.filter { it.date == key }.sortedBy { it.startedAt },
+            env = records.env.filter { it.date == key }.sortedBy { it.id },
         )
     }
 
@@ -274,6 +281,7 @@ object Cycle {
             screensOff = days.count { it.screensOff },
             cycleDays = days.count { it.cycle == true },
             cycleElapsed = days.count { it.cycle != null },
+            habits = days.flatMap { it.cycles }.map { it.habit }.distinct(),
             breaksTaken = days.sumOf { it.breaks },
             twoMinute = days.sumOf { it.twoMinute },
             minutes = sessions.filter { it.date in dates }.groupBy { it.kind }.mapValues { (_, v) -> v.sumOf { it.actualMinutes } },

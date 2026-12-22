@@ -371,4 +371,37 @@ class CycleTest {
         assertEquals(3, f.cycleElapsed)
         assertTrue(f.minutes.isEmpty())
     }
+
+    @Test
+    fun `week names the habits whose cycles ran`() {
+        val old = Habit(id = 1, name = "Вода", startDate = "2026-11-20", closedDate = "2026-12-09", outcome = HabitOutcome.DROPPED)
+        val new = Habit(id = 2, name = "Тишина", startDate = "2026-12-11")
+        fun names(weekStart: LocalDate, today: LocalDate, habits: List<Habit> = listOf(old, new)) =
+            Cycle.weekFacts(Cycle.weekWeave(weekStart, today, emptyList(), emptyList(), habits, first = LocalDate.of(2026, 11, 20)), emptyList(), emptyList())
+                .habits.map { it.name }
+        assertEquals(listOf("Вода"), names(monday.minusWeeks(2), today))
+        assertEquals(listOf("Вода", "Тишина"), names(monday.minusWeeks(1), today)) // сменились за неделю
+        assertEquals(listOf("Тишина"), names(monday, today)) // закрытая привычка на новую неделю не переходит
+        assertEquals(emptyList<String>(), names(monday, today, listOf(old))) // цикла не было
+        // В четверг 10-го новый цикл ещё не начат: будущие дни недели не в счёт.
+        assertEquals(listOf("Вода"), names(monday.minusWeeks(1), LocalDate.of(2026, 12, 10)))
+    }
+
+    @Test
+    fun `habits replaced on the same day are named in order`() {
+        val old = Habit(id = 1, name = "Вода", startDate = "2026-12-01", closedDate = "2026-12-14", outcome = HabitOutcome.ADOPTED)
+        val new = Habit(id = 2, name = "Тишина", startDate = "2026-12-14")
+        val week = Cycle.weekWeave(monday, today, emptyList(), emptyList(), listOf(old, new), first = null)
+        assertEquals(listOf(old, new), Cycle.weekFacts(week, emptyList(), emptyList()).habits)
+    }
+
+    @Test
+    fun `day with only an environment change is not empty`() {
+        fun env(id: Long, date: String) = EnvChange(id = id, date = date, obstacle = "Телефон у кровати", change = "Зарядка на кухне", kind = EnvKind.FRICTION)
+        val r = noRecords.copy(env = listOf(env(3, "2026-12-16"), env(2, "2026-12-15"), env(1, "2026-12-15")))
+        val d = Cycle.dayRecord(LocalDate.of(2026, 12, 15), r)
+        assertEquals(listOf(1L, 2L), d.env.map { it.id })
+        assertFalse(d.isEmpty)
+        assertTrue(Cycle.dayRecord(LocalDate.of(2026, 12, 17), r).isEmpty)
+    }
 }

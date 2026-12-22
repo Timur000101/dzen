@@ -106,6 +106,16 @@ object Cycle {
             )
         }
     }
+
+    /**
+     * Последние [count] дней цикла, сегодня — последний: полоса над карточкой цикла.
+     * true — отмечен, false — пропуск, null — до начала цикла или сегодня без отметки.
+     */
+    fun lastDays(status: CycleStatus, today: LocalDate, count: Int = 7): List<Pair<LocalDate, Boolean?>> =
+        (count - 1 downTo 0).map { back ->
+            today.minusDays(back.toLong()) to status.days.getOrNull(status.dayNumber - 1 - back)
+        }
+
     fun activeHabit(habits: List<Habit>): Habit? = habits.lastOrNull { it.closedDate == null }
 
     fun status(habit: Habit, checks: List<HabitCheck>, today: LocalDate): CycleStatus {

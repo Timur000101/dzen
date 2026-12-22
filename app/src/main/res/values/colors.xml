@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Фон окна до первого кадра Compose: $bg из макета. -->
-    <color name="bg_light">#FFE9ECE7</color>
-    <color name="bg_dark">#FF111513</color>
+    <!-- Фон окна до первого кадра Compose: $n-bg из макета «Ночь». -->
+    <color name="bg">#FF0A0A0A</color>
     <color name="icon_background">#FFF3ECDF</color>
 </resources>

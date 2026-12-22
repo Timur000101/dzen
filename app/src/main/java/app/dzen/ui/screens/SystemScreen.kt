@@ -3,7 +3,6 @@ package app.dzen.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,12 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,33 +23,43 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.dzen.data.EnvKind
 import app.dzen.data.PrivateGoal
+import app.dzen.data.StopItem
 import app.dzen.data.StopStatus
+import app.dzen.ui.Chevron
 import app.dzen.ui.ChoiceChip
 import app.dzen.ui.ConfirmDialog
-import app.dzen.ui.Divider
 import app.dzen.ui.DzenViewModel
 import app.dzen.ui.GroupLabel
 import app.dzen.ui.HintText
+import app.dzen.ui.Lucide
+import app.dzen.ui.MoreMenu
+import app.dzen.ui.Nebula
+import app.dzen.ui.Orb
 import app.dzen.ui.PageHeader
-import app.dzen.ui.Palette
 import app.dzen.ui.PillButton
 import app.dzen.ui.PillStyle
-import app.dzen.ui.RoundIconButton
+import app.dzen.ui.Sheet
 import app.dzen.ui.TabPage
 import app.dzen.ui.TextInputDialog
+import app.dzen.ui.plural
 import app.dzen.ui.ruDate
 import app.dzen.ui.ruShort
+import app.dzen.ui.theme.Palette
+import app.dzen.ui.theme.Slopes
+import app.dzen.ui.theme.display
 import app.dzen.ui.theme.sans
-import app.dzen.ui.theme.serif
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun SystemScreen(vm: DzenViewModel, outer: PaddingValues) {
@@ -63,39 +67,47 @@ fun SystemScreen(vm: DzenViewModel, outer: PaddingValues) {
     val rules by vm.rules.collectAsStateWithLifecycle()
     val stops by vm.stops.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
     // Открыт один ящик за раз: комод, а не лента.
     var open by rememberSaveable { mutableIntStateOf(-1) }
     fun toggle(i: Int) {
         open = if (open == i) -1 else i
     }
 
-    TabPage(outer) {
-        PageHeader("Система", "Решения, которые работают вместо силы воли. Сюда заходишь не каждый день.")
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Palette.sunken).padding(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Drawer("Среда", "привычка 2 · трение и видимость", "${env.size}", open == 0, { toggle(0) }) { Environment(vm) }
-            Drawer("Предрешения", "привычка 9 · правила раз и навсегда", "${rules.size}", open == 1, { toggle(1) }) { Rules(vm) }
-            val active = stops.count { it.status == StopStatus.ACTIVE }
-            val pending = stops.count { it.status != StopStatus.STOPPED }
-            Drawer(
-                "Стоп-лист",
-                "привычка 4 · один пункт в работе",
-                if (active > 0) "$active / $pending" else "$pending",
-                open == 2,
-                { toggle(2) },
-            ) { StopList(vm) }
-            Drawer("Тихие цели", "привычка 6 · видны только тебе", "${goals.count { it.resultDate == null }}", open == 3, { toggle(3) }) {
-                PrivateGoals(vm)
-            }
+    TabPage(outer, Nebula.System, gap = 12.dp) {
+        Column(Modifier.padding(bottom = 6.dp)) {
+            PageHeader("Система", "Решения, которые работают вместо силы воли. Сюда заходишь не каждый день.")
         }
+        Drawer(Lucide.House, Palette.blue, "Среда", "привычка 2 · трение и видимость", "${env.size}", open == 0, { toggle(0) }) { Environment(vm) }
+        Drawer(Lucide.Route, Palette.yellow, "Предрешения", "привычка 9 · правила раз и навсегда", "${rules.size}", open == 1, { toggle(1) }) { Rules(vm) }
+        val active = stops.count { it.status == StopStatus.ACTIVE }
+        val pending = stops.count { it.status != StopStatus.STOPPED }
+        Drawer(
+            Lucide.OctagonX,
+            Palette.red,
+            "Стоп-лист",
+            "привычка 4 · один пункт в работе",
+            if (active > 0) "$active / $pending" else "$pending",
+            open == 2,
+            { toggle(2) },
+        ) { StopList(vm, today) }
+        Drawer(
+            Lucide.Feather,
+            Palette.green,
+            "Тихие цели",
+            "привычка 6 · видны только тебе",
+            "${goals.count { it.resultDate == null }}",
+            open == 3,
+            { toggle(3) },
+        ) { PrivateGoals(vm) }
     }
 }
 
-/** Ящик комода: лицевая сторона с ручкой, внутри — содержимое раздела. */
+/** Ящик комода: лицевая сторона со значком и числом записей, внутри — содержимое раздела. */
 @Composable
 private fun Drawer(
+    icon: ImageVector,
+    color: Color,
     title: String,
     subtitle: String,
     count: String,
@@ -103,35 +115,27 @@ private fun Drawer(
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .then(if (expanded) Modifier.shadow(6.dp, shape, ambientColor = Palette.ink, spotColor = Palette.ink) else Modifier)
-            .clip(shape)
-            .background(Palette.surface),
-    ) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (expanded) 28.dp else 24.dp)).background(Palette.card)) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = if (expanded) "открыт" else "закрыт" }
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Orb(icon, color, size = 48.dp, iconSize = 22.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = serif(21), color = Palette.ink)
-                Text(subtitle, style = sans(12), color = Palette.ink2)
+                Text(title, style = sans(18, 600), color = Palette.text)
+                Text(subtitle, style = sans(13), color = Palette.muted)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(count, style = serif(22), color = if (expanded) Palette.thread else Palette.ink)
-                Box(Modifier.size(30.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(if (expanded) Palette.thread else Palette.ink2))
-            }
+            Text(count, style = display(22, 500), color = Palette.text)
+            Chevron(expanded)
         }
         if (expanded) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 18.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 content = content,
             )
@@ -141,13 +145,13 @@ private fun Drawer(
 
 @Composable
 private fun Explain(text: String, examples: String?) {
-    Text(text, style = sans(14, lh = 1.45), color = Palette.ink)
-    if (examples != null) HintText("Например: $examples")
+    Text(text, style = sans(15, lh = 1.45), color = Palette.body)
+    if (examples != null) HintText("Например: $examples", size = 13)
 }
 
 @Composable
 private fun AddButton(text: String, onClick: () -> Unit) {
-    PillButton(text, onClick, Modifier.fillMaxWidth(), style = PillStyle.DASHED, height = 48.dp, textSize = 15, icon = Icons.Rounded.Add)
+    PillButton(text, onClick, Modifier.fillMaxWidth(), style = PillStyle.RAISE, height = 52.dp, icon = Lucide.Plus)
 }
 
 // ---------- Привычка 2: среда ----------
@@ -185,7 +189,7 @@ private fun Environment(vm: DzenViewModel) {
             fields = listOf("Что сейчас мешает" to "Телефон заряжается у кровати", "Что меняешь" to "Зарядка — на кухне"),
             extra = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EnvKind.entries.forEach { k -> ChoiceChip(k.title, k == kind, { kind = k }) }
+                    EnvKind.entries.forEach { k -> ChoiceChip(k.title, k == kind, { kind = k }, Modifier.weight(1f)) }
                 }
                 HintText(if (kind == EnvKind.FRICTION) "Трение: сделать нежелательное дальше и неудобнее." else "Видимость: сделать нужное ближе и заметнее.")
             },
@@ -239,59 +243,24 @@ private fun Rules(vm: DzenViewModel) {
 // ---------- Привычка 4: стратегический отказ ----------
 
 @Composable
-private fun StopList(vm: DzenViewModel) {
+private fun StopList(vm: DzenViewModel, today: LocalDate) {
     val stops by vm.stops.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     Explain(
-        "Научиться отказываться важнее, чем начинать. Запиши то, что отнимает время и энергию без значимой отдачи, " +
-            "выбери одно — и начни с него. В работе — только один пункт за раз.",
+        "Научиться отказываться важнее, чем начинать. Запиши то, что отнимает время и энергию без отдачи, " +
+            "выбери одно — и начни с него.",
         "утренние новости · лишняя соцсеть · подписка, которой не пользуешься · обязательство из чувства вины",
     )
     val active = stops.firstOrNull { it.status == StopStatus.ACTIVE }
-    if (active != null) {
-        GroupLabel("Сейчас прекращаю", color = Palette.thread)
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Palette.threadSoft).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(active.text, style = serif(20), color = Palette.ink)
-                // Дату начала работы база не хранит, поэтому показываем, когда пункт появился в списке.
-                Text("в работе · в списке с ${ruDate(LocalDate.parse(active.createdDate))}", style = sans(12), color = Palette.ink2)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(
-                    "Прекращено",
-                    { vm.markStopped(active) },
-                    Modifier.weight(1f),
-                    height = 44.dp,
-                    textSize = 14,
-                    icon = Icons.Rounded.Check,
-                    hPadding = 8.dp,
-                    iconSize = 18.dp,
-                    gap = 6.dp,
-                )
-                PillButton(
-                    "Вернуть в список",
-                    { vm.returnStopToList(active) },
-                    Modifier.weight(1f),
-                    style = PillStyle.OUTLINE,
-                    height = 44.dp,
-                    textSize = 14,
-                    hPadding = 8.dp,
-                    textWeight = 500,
-                )
-            }
-        }
-    }
+    if (active != null) CurrentStop(vm, active, today)
     val waiting = stops.filter { it.status == StopStatus.LIST }
     if (waiting.isNotEmpty()) {
-        GroupLabel("В списке")
+        GroupLabel("В списке · ${waiting.size}")
         ItemList {
             waiting.forEach { s ->
                 ItemRow(
                     title = s.text,
-                    subtitle = if (active == null) "можно взять в работу" else "возьмёшь, когда закончишь текущий пункт",
+                    subtitle = if (active == null) "можно взять в работу" else "возьмёшь, когда закончишь текущий",
                     actions = buildList {
                         if (active == null) add(Action("Взять в работу") { vm.activateStop(s) })
                         add(Action("Удалить", confirm = true) { vm.deleteStop(s) })
@@ -325,6 +294,31 @@ private fun StopList(vm: DzenViewModel) {
             },
             onDismiss = { adding = false },
         )
+    }
+}
+
+/** Единственный пункт в работе (привычка 4). */
+@Composable
+private fun CurrentStop(vm: DzenViewModel, item: StopItem, today: LocalDate) {
+    val since = LocalDate.parse(item.createdDate)
+    val days = ChronoUnit.DAYS.between(since, today).toInt().coerceAtLeast(0) + 1
+    Sheet(brush = Slopes.red, radius = 22.dp) {
+        GroupLabel("Сейчас прекращаю", color = Palette.onColor)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(item.text, style = display(22, lh = 1.3), color = Color.White)
+                Text("с ${ruDate(since)}", style = sans(13), color = Palette.onColor)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("$days", style = display(36, 500, 1.0), color = Color.White)
+                // Дату начала работы база не хранит, поэтому число — о днях в списке, а не о днях без привычки.
+                Text(plural(days, "день", "дня", "дней") + "\nв списке", style = sans(13), color = Palette.onColor, textAlign = TextAlign.End)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton("Прекращено", { vm.markStopped(item) }, Modifier.weight(1f), height = 48.dp, icon = Lucide.Check, hPadding = 8.dp)
+            PillButton("В список", { vm.returnStopToList(item) }, Modifier.weight(1f), style = PillStyle.GLASS, height = 48.dp, icon = Lucide.Undo, hPadding = 8.dp)
+        }
     }
 }
 
@@ -402,35 +396,23 @@ private class Action(val label: String, val confirm: Boolean = false, val run: (
 
 @Composable
 private fun ItemList(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth(), content = content)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
 }
 
 @Composable
 private fun ItemRow(title: String, subtitle: String?, actions: List<Action>, done: Boolean = false) {
-    var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Action?>(null) }
-    Column {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = sans(15), color = if (done) Palette.ink2 else Palette.ink)
-                if (!subtitle.isNullOrBlank()) Text(subtitle, style = sans(12), color = Palette.ink2)
-            }
-            Box {
-                RoundIconButton(Icons.Outlined.MoreHoriz, "Действия", { menu = true }, size = 40.dp, iconSize = 20.dp)
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Palette.surface) {
-                    actions.forEach { a ->
-                        DropdownMenuItem(
-                            text = { Text(a.label, style = sans(15), color = Palette.ink) },
-                            onClick = {
-                                menu = false
-                                if (a.confirm) confirm = a else a.run()
-                            },
-                        )
-                    }
-                }
-            }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Palette.well).padding(start = 14.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (done) Icon(Lucide.Check, contentDescription = "Готово", tint = Palette.green, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = sans(15, 500), color = if (done) Palette.muted else Palette.text)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = sans(13), color = Palette.muted)
         }
-        Divider()
+        MoreMenu(actions.map { a -> a.label to { if (a.confirm) confirm = a else a.run() } })
     }
     confirm?.let { a ->
         ConfirmDialog(

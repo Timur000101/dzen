@@ -31,10 +31,13 @@ export ANDROID_HOME=$HOME/Library/Android/sdk
 - `data/` — сущности Room, единственный `DzenDao`, `Prefs` (настройки и запущенный таймер в SharedPreferences), `Repository` (экспорт в JSON).
 - `notify/` — `ReminderScheduler` и ресиверы на AlarmManager, каналы и ID уведомлений.
 - `ui/DzenViewModel.kt` — одна ViewModel на все экраны. Экраны — в `ui/screens/`, маршруты — в `ui/DzenRoot.kt`.
-- `ui/Components.kt` — общие компоненты (`TabPage`, `Sheet`, `PillButton`, `FieldBox`, `SyncedField`, `CheckRow`, `DzenBottomSheet`, диалоги) и русские форматтеры (`plural`, `daysText`, `ruDate`, `ruShort`). Загляни сюда, прежде чем писать свои.
-- `ui/Beads.kt` — бусины, узлы и нить: из них собраны цикл на «Сегодня», кольцо в конце цикла, ткань недели и вердикты на «13».
-- `ui/theme/Theme.kt` — токены дизайна (`DzenColors`, светлая и тёмная палитры) и шрифты: Lora для заголовков и цифр, Golos Text для текста. Файлы шрифтов — в `res/font/`, их лицензии OFL — в `assets/licenses/`.
-- `ui/Habits.kt` — тексты 13 привычек, мифы, источники и `Palette` (доступ к токенам темы).
+- `ui/Components.kt` — общие компоненты (`TabPage`, `PageHeader`, `Section`, `Sheet`, `Orb`, `PillButton`, `FieldBox`, `SyncedField`, `CheckRow`, `DzenBottomSheet`, диалоги) и русские форматтеры (`plural`, `daysText`, `ruDate`, `ruShort`). Загляни сюда, прежде чем писать свои.
+- `ui/Beads.kt` — бусины и нить: цикл на «Сегодня», кольцо в конце цикла, малые кольца пройденных циклов и сетка дней на «13».
+- `ui/Nebula.kt` — туманность на фоне экранов и карточек цикла: шейдер AGSL на Android 13+, ниже — градиенты со звёздами. Варианты цвета — в `Nebula.Violet`, `Evening`, `Ember` и других.
+- `ui/Lucide.kt` — значки Lucide как `ImageVector`. Новый значок добавляй сюда же, из того же набора; `material-icons` в проекте нет.
+- `ui/theme/Palette.kt` — токены дизайна: цвета `Palette` и градиенты карточек `Slopes`.
+- `ui/theme/Theme.kt` — тема и шрифт Rubik: `display()` для заголовков и крупных цифр, `sans()` для текста. Файл шрифта — в `res/font/`, лицензии шрифта и значков — в `assets/licenses/`.
+- `ui/Habits.kt` — тексты 13 привычек (полные и короткие для списка), их значки и цвета, мифы, источники.
 
 DI-фреймворка нет: зависимости создаёт `AppContainer` в `DzenApp.kt`.
 
@@ -71,8 +74,10 @@ DI-фреймворка нет: зависимости создаёт `AppContai
 - Строки интерфейса пишутся прямо в Kotlin, в `strings.xml` только название приложения.
 - Имена тестов — на английском, в обратных кавычках: `` `missed yesterday is detected` ``.
 - Комментарий объясняет причину, часто со ссылкой на номер привычки: «привычка 5».
-- Цвета бери из `Palette`: в нём токены дизайна (`bg`, `surface`, `ink`, `thread`, `ember` и другие). `MaterialTheme.colorScheme` собран из тех же токенов и нужен только стандартным компонентам M3. Проверяй светлую и тёмную темы.
-- Шрифты — через `serif(size, weight)` и `sans(size, weight)` из `Theme.kt`, а не через `MaterialTheme.typography`.
+- Стиль один — «Ночь», светлой темы нет: `DzenTheme` сообщает компонентам M3, что всегда ночь. Проверяй экраны и при светлой теме телефона — системные панели не должны светлеть.
+- Цвета бери из `Palette` и `Slopes`. `MaterialTheme.colorScheme` собран из тех же токенов и нужен только стандартным компонентам M3. Цвет раздела постоянен: синий — утро, среда и обзор, зелёный — отдых, жёлтый — двухминутки и предрешения, розовый — вечер и честность, красный — стоп-лист, оранжевый — фокус, фиолетовый — цикл.
+- Шрифты — через `display(size, weight)` и `sans(size, weight)` из `Theme.kt`, а не через `MaterialTheme.typography`.
+- Проверяй узкий экран (320 dp) и крупный шрифт (130 %): счётчики, полоса дней и нижняя панель под них подстраиваются.
 - Версии зависимостей — только в `gradle/libs.versions.toml`.
 
 ## Телефон и релиз

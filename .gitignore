@@ -9,4 +9,6 @@ build/
 .cxx
 *.apk
 !dist/*.apk
-.claude/
+.claude/*
+!.claude/agents/
+!.claude/skills/

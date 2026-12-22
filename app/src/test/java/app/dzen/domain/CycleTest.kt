@@ -310,4 +310,65 @@ class CycleTest {
         assertFalse(Cycle.dayRecord(LocalDate.of(2026, 12, 15), r.copy(checks = listOf(HabitCheck(1, "2026-12-15")))).isEmpty)
         assertFalse(Cycle.dayRecord(LocalDate.of(2026, 12, 16), r.copy(sessions = listOf(session("2026-12-16")))).isEmpty)
     }
+
+    @Test
+    fun `first record is found in every source`() {
+        val d = "2026-12-10"
+        val sources = mapOf(
+            "дни" to noRecords.copy(days = listOf(DayLog(d, screensOff = true))),
+            "цикл" to noRecords.copy(habits = listOf(habit.copy(startDate = d))),
+            "отметка" to noRecords.copy(checks = listOf(HabitCheck(1, d))),
+            "сессия" to noRecords.copy(sessions = listOf(session(d))),
+            "среда" to noRecords.copy(env = listOf(EnvChange(date = d, obstacle = "", change = "", kind = EnvKind.FRICTION))),
+        )
+        sources.forEach { (name, r) ->
+            assertEquals(name, LocalDate.parse(d), Cycle.firstRecord(r, today))
+            assertEquals(name, LocalDate.of(2026, 12, 7), Cycle.firstWeek(r, emptyList(), today))
+        }
+    }
+
+    @Test
+    fun `any single mark makes a day not blank`() {
+        val empty = DayLog("2026-12-15")
+        assertTrue(Cycle.isBlank(empty))
+        assertTrue(Cycle.isBlank(empty.copy(p2 = " ", dumpText = "\n", quietApproval = " ")))
+        listOf(
+            empty.copy(phoneFreeMorning = true),
+            empty.copy(p1 = "a"), empty.copy(p2 = "a"), empty.copy(p3 = "a"),
+            empty.copy(break1 = "11:00"), empty.copy(break2 = "16:00"),
+            empty.copy(break1Done = true), empty.copy(break2Done = true),
+            empty.copy(twoMinuteCount = 1),
+            empty.copy(resetPhysical = true), empty.copy(resetDump = true), empty.copy(dumpText = "a"),
+            empty.copy(screensOff = true),
+            empty.copy(quietApproval = "a"),
+        ).forEach { assertFalse(it.toString(), Cycle.isBlank(it)) }
+    }
+
+    @Test
+    fun `week across new year keeps its days and the cycle`() {
+        // 1 января 2027 — пятница; цикл начат в прошлом году и закрыт в новом.
+        val start = LocalDate.of(2026, 12, 28)
+        val h = Habit(id = 1, name = "Вода", startDate = "2026-12-20", closedDate = "2027-01-02", outcome = HabitOutcome.DROPPED)
+        val checks = listOf(HabitCheck(1, "2026-12-31"), HabitCheck(1, "2027-01-01"))
+        val sessions = listOf(session("2026-12-27"), session("2026-12-31"), session("2027-01-03"), session("2027-01-04"))
+        val week = Cycle.weekWeave(start, LocalDate.of(2027, 2, 1), emptyList(), checks, listOf(h), first = LocalDate.of(2026, 12, 20))
+        assertEquals(listOf(false, false, false, true, true, false, null), week.map { it.cycle })
+        val f = Cycle.weekFacts(week, sessions, emptyList())
+        assertEquals(2, f.cycleDays)
+        assertEquals(6, f.cycleElapsed)
+        assertEquals(90, f.minutes[SessionKind.FOCUS])
+    }
+
+    @Test
+    fun `current week totals leave out days that have not come`() {
+        // Перерыв на завтра уже поставлен, в базе есть строка будущего дня: в итоги она не идёт.
+        val wednesday = monday.plusDays(2)
+        val days = listOf(DayLog(monday.toString(), break1Done = true), DayLog(wednesday.plusDays(1).toString(), break1 = "11:00", break1Done = true, twoMinuteCount = 5))
+        val week = Cycle.weekWeave(monday, wednesday, days, emptyList(), listOf(habit.copy(startDate = monday.toString())), first = monday)
+        val f = Cycle.weekFacts(week, listOf(session(wednesday.plusDays(1).toString())), emptyList())
+        assertEquals(1, f.breaksTaken)
+        assertEquals(0, f.twoMinute)
+        assertEquals(3, f.cycleElapsed)
+        assertTrue(f.minutes.isEmpty())
+    }
 }

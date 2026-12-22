@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,15 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +35,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.dzen.data.SessionKind
+import app.dzen.data.Settings
 import app.dzen.data.WeeklyReview
 import app.dzen.domain.Cycle
 import app.dzen.domain.WeaveDay
@@ -54,6 +60,7 @@ import app.dzen.ui.InlineField
 import app.dzen.ui.PageHeader
 import app.dzen.ui.Palette
 import app.dzen.ui.PillButton
+import app.dzen.ui.PillStyle
 import app.dzen.ui.RoundIconButton
 import app.dzen.ui.SectionHeader
 import app.dzen.ui.Sheet
@@ -63,12 +70,15 @@ import app.dzen.ui.formatMinutes
 import app.dzen.ui.fullBead
 import app.dzen.ui.hhmm
 import app.dzen.ui.hollowBead
+import app.dzen.ui.plural
+import app.dzen.ui.ruDayLong
 import app.dzen.ui.ruDayOfWeek
 import app.dzen.ui.ruDayOfWeekAcc
 import app.dzen.ui.ruRange
 import app.dzen.ui.theme.sans
 import app.dzen.ui.theme.serif
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** Четыре вопроса привычки 13 — дословно по смыслу из видео. */
 val honestyQuestions = listOf(
@@ -82,83 +92,138 @@ val honestyQuestions = listOf(
 fun WeekScreen(vm: DzenViewModel, nav: NavController, outer: PaddingValues) {
     val today by vm.today.collectAsStateWithLifecycle()
     val weekly by vm.weekly.collectAsStateWithLifecycle()
-    val facts by vm.weekFacts.collectAsStateWithLifecycle()
+    val records by vm.records.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val days by vm.days.collectAsStateWithLifecycle()
-    val checks by vm.checks.collectAsStateWithLifecycle()
-    val habit by vm.activeHabit.collectAsStateWithLifecycle()
-    val weekStart = Cycle.weekStart(today)
+    // Не saveable: вкладка каждый раз открывается на текущей неделе, иначе приглашение
+    // «Сегодня обзор недели» могло бы привести на прошлую, где обзор не написать.
+    var selectedWeek by remember { mutableStateOf<LocalDate?>(null) }
+    var openDay by remember { mutableStateOf<LocalDate?>(null) }
+    // Хранит черновик обзора, пока открыта другая неделя и формы нет на экране.
+    val drafts = rememberSaveableStateHolder()
+
+    val r = records
+    val reviews = weekly
+    val currentWeek = Cycle.weekStart(today)
+    val firstWeek = remember(r, reviews, today) { if (r != null && reviews != null) Cycle.firstWeek(r, reviews, today) else currentWeek }
+    val weekStart = Cycle.shownWeek(selectedWeek, firstWeek, today)
+    val isCurrent = weekStart == currentWeek
+    fun open(week: LocalDate) {
+        selectedWeek = week.takeIf { it.isBefore(currentWeek) }
+    }
 
     TabPage(outer) {
-        PageHeader("Неделя", ruRange(weekStart, weekStart.plusDays(6)))
-        val all = weekly ?: return@TabPage
+        PageHeader("Неделя", weekTitle(weekStart, today)) {
+            if (firstWeek.isBefore(currentWeek)) {
+                WeekArrow(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Предыдущая неделя", weekStart.minusWeeks(1), weekStart.isAfter(firstWeek), ::open)
+                WeekArrow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Следующая неделя", weekStart.plusWeeks(1), !isCurrent, ::open)
+            }
+        }
+        val all = reviews ?: return@TabPage
         val existing = all.firstOrNull { it.weekStart == weekStart.toString() }
-        val past = all.filter { it.weekStart != weekStart.toString() }
 
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Palette.threadSoft)
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val time = hhmm(settings.weeklyHour, settings.weeklyMinute)
-                Text(
-                    when {
-                        existing != null -> "Обзор недели сохранён"
-                        today.dayOfWeek.value == settings.weeklyDay -> "Сегодня обзор · ${ruDayOfWeek(settings.weeklyDay)}, $time"
-                        else -> "Обзор — в ${ruDayOfWeekAcc(settings.weeklyDay)}, $time"
-                    },
-                    style = sans(15, 600),
-                    color = Palette.ink,
-                )
-                Text(
-                    "20–30 минут, три вопроса · обзоров в ${today.year}: ${Cycle.reviewsInYear(all, today.year)}",
-                    style = sans(12),
-                    color = Palette.ink2,
-                )
+        if (isCurrent) {
+            ReviewSchedule(settings, today, saved = existing != null, inYear = Cycle.reviewsInYear(all, today.year)) { nav.navigate("settings") }
+        } else {
+            PillButton("К текущей неделе", { open(currentWeek) }, Modifier.fillMaxWidth(), style = PillStyle.TONAL, height = 48.dp, textSize = 15)
+        }
+
+        if (r != null) {
+            val week = remember(r, weekStart, today) {
+                Cycle.weekWeave(weekStart, today, r.days, r.checks, r.habits, Cycle.firstRecord(r, today))
             }
-            RoundIconButton(Icons.Outlined.EditCalendar, "Время обзора", { nav.navigate("settings") }, size = 44.dp, tint = Palette.thread)
+            Weave(week, Cycle.weekFacts(week, r.sessions, r.env), today, onDay = { openDay = it })
         }
 
-        val d = days
-        val f = facts
-        if (d != null && f != null) {
-            Weave(Cycle.weekWeave(weekStart, today, d, checks, habit?.id), f)
-        }
-
-        key(weekStart) {
-            ReviewForm(weekStart, existing, onSave = vm::saveWeekly)
-        }
-
-        if (past.isNotEmpty()) {
-            Column(Modifier.padding(top = 8.dp)) {
-                SectionHeader("Прошлые обзоры", size = 22)
-                past.forEach { PastReview(it) }
+        if (isCurrent) {
+            drafts.SaveableStateProvider(weekStart.toString()) {
+                ReviewForm(weekStart, existing, onSave = vm::saveWeekly)
             }
+            val past = all.filter { it.weekStart != weekStart.toString() }
+            if (past.isNotEmpty()) {
+                Column(Modifier.padding(top = 8.dp)) {
+                    SectionHeader("Прошлые обзоры", size = 22)
+                    past.forEach { PastReview(it) }
+                }
+            }
+        } else {
+            SavedReview(existing)
         }
+    }
+
+    val day = openDay
+    if (day != null && r != null) {
+        DayRecordSheet(remember(r, day) { Cycle.dayRecord(day, r) }, today, onDismiss = { openDay = null })
+    }
+}
+
+/** «14 — 20 декабря», у прошлых недель — ещё и насколько давно; год — только если не текущий. */
+private fun weekTitle(weekStart: LocalDate, today: LocalDate): String {
+    val end = weekStart.plusDays(6)
+    val ago = ChronoUnit.WEEKS.between(weekStart, Cycle.weekStart(today)).toInt()
+    val range = ruRange(weekStart, end) + if (end.year < today.year) " ${end.year}" else ""
+    return when (ago) {
+        0 -> range
+        1 -> "$range · прошлая неделя"
+        else -> "$range · $ago ${plural(ago, "неделю", "недели", "недель")} назад"
+    }
+}
+
+@Composable
+private fun WeekArrow(icon: ImageVector, label: String, target: LocalDate, enabled: Boolean, onOpen: (LocalDate) -> Unit) {
+    val description = if (enabled) "$label, ${ruRange(target, target.plusDays(6))}" else label
+    RoundIconButton(icon, description, { onOpen(target) }, iconSize = 28.dp, tint = Palette.thread, enabled = enabled)
+}
+
+/** Плашка: когда обзор текущей недели и сохранён ли он. */
+@Composable
+private fun ReviewSchedule(settings: Settings, today: LocalDate, saved: Boolean, inYear: Int, onSettings: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Palette.threadSoft)
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val time = hhmm(settings.weeklyHour, settings.weeklyMinute)
+            Text(
+                when {
+                    saved -> "Обзор недели сохранён"
+                    today.dayOfWeek.value == settings.weeklyDay -> "Сегодня обзор · ${ruDayOfWeek(settings.weeklyDay)}, $time"
+                    else -> "Обзор — в ${ruDayOfWeekAcc(settings.weeklyDay)}, $time"
+                },
+                style = sans(15, 600),
+                color = Palette.ink,
+            )
+            Text(
+                "20–30 минут, три вопроса · обзоров в ${today.year}: $inYear",
+                style = sans(12),
+                color = Palette.ink2,
+            )
+        }
+        RoundIconButton(Icons.Outlined.EditCalendar, "Время обзора", onSettings, size = 44.dp, tint = Palette.thread)
     }
 }
 
 // ---------- Ткань недели ----------
 
-private enum class Mark { FULL, HALF, EMPTY, FUTURE }
+/** NONE — только нить без бусины: отмечать было нечего, и это не пропуск. */
+private enum class Mark { FULL, HALF, EMPTY, FUTURE, NONE }
 
 private class WeaveRow(val label: String, val marks: List<Mark>?, val numbers: List<Int?>?, val total: String)
 
 @Composable
-private fun Weave(week: List<WeaveDay>, f: WeekFacts) {
-    val elapsed = f.daysElapsed
-    fun marks(pick: (WeaveDay) -> Boolean) = week.map { if (it.future) Mark.FUTURE else if (pick(it)) Mark.FULL else Mark.EMPTY }
+private fun Weave(week: List<WeaveDay>, f: WeekFacts, today: LocalDate, onDay: (LocalDate) -> Unit) {
+    fun marks(pick: (WeaveDay) -> Mark) = week.map { if (it.future) Mark.FUTURE else if (it.before) Mark.NONE else pick(it) }
+    fun mark(done: Boolean) = if (done) Mark.FULL else Mark.EMPTY
+    fun total(n: Int, of: Int) = if (of == 0) "—" else "$n/$of"
     val rows = listOf(
-        WeaveRow("Утро без телефона", marks { it.phoneFree }, null, "${f.phoneFreeMornings}/$elapsed"),
-        WeaveRow("Три дела", marks { it.priorities }, null, "${f.prioritiesSet}/$elapsed"),
-        WeaveRow("Привычка цикла", marks { it.cycle }, null, "${f.cycleDays}/$elapsed"),
+        WeaveRow("Утро без телефона", marks { mark(it.phoneFree) }, null, total(f.phoneFreeMornings, f.daysElapsed)),
+        WeaveRow("Три дела", marks { mark(it.priorities) }, null, total(f.prioritiesSet, f.daysElapsed)),
+        WeaveRow("Привычка цикла", marks { it.cycle?.let(::mark) ?: Mark.NONE }, null, total(f.cycleDays, f.cycleElapsed)),
         WeaveRow(
             "Перерывы",
-            week.map {
+            marks {
                 when {
-                    it.future -> Mark.FUTURE
                     it.breaks >= 2 -> Mark.FULL
                     it.breaks == 1 -> Mark.HALF
                     else -> Mark.EMPTY
@@ -167,50 +232,76 @@ private fun Weave(week: List<WeaveDay>, f: WeekFacts) {
             null,
             "${f.breaksTaken}",
         ),
-        WeaveRow("Двухминутки", null, week.map { if (it.future) null else it.twoMinute }, "${f.twoMinute}"),
-        WeaveRow("Вечерний сброс", marks { it.reset }, null, "${f.eveningResets}/$elapsed"),
-        WeaveRow("Экраны до сна", marks { it.screensOff }, null, "${f.screensOff}/$elapsed"),
+        WeaveRow("Двухминутки", null, week.map { if (it.counted) it.twoMinute else null }, "${f.twoMinute}"),
+        WeaveRow("Вечерний сброс", marks { mark(it.reset) }, null, total(f.eveningResets, f.daysElapsed)),
+        WeaveRow("Экраны до сна", marks { mark(it.screensOff) }, null, total(f.screensOff, f.daysElapsed)),
     )
     val colors = beadColors()
     val thread = Palette.thread
 
     Sheet(padding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 16.dp), gap = 4.dp) {
         SectionHeader("Ткань недели", Modifier.padding(bottom = 8.dp), size = 22, hint = "из записей, не по ощущениям")
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).drawBehind { weft(thread) }, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(LABEL))
-            val letters = listOf("П", "В", "С", "Ч", "П", "С", "В")
-            week.forEachIndexed { i, day ->
-                Column(Modifier.width(CELL), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(letters[i], style = sans(11, 600), color = Palette.ink2)
-                    Text("${day.date.dayOfMonth}", style = sans(10), color = Palette.ink2)
-                }
-            }
-        }
-        rows.forEach { row ->
-            Row(
-                Modifier.fillMaxWidth().height(32.dp).then(if (row.marks != null) Modifier.drawBehind { weft(thread) } else Modifier)
-                    .semantics(mergeDescendants = true) { contentDescription = "${row.label}: ${row.total}" },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(row.label, style = sans(12.5f), color = Palette.ink, modifier = Modifier.width(LABEL), maxLines = 1)
-                if (row.marks != null) {
-                    row.marks.forEach { MarkCell(it, colors) }
-                } else {
-                    row.numbers.orEmpty().forEach { n ->
-                        Box(Modifier.width(CELL).height(32.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                when (n) {
-                                    null -> ""
-                                    0 -> "·"
-                                    else -> "$n"
-                                },
-                                style = sans(13, 600),
-                                color = if (n != null && n > 0) Palette.thread else Palette.ink2,
-                            )
+        Box {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Подписи дней для TalkBack — на нажимаемых столбцах ниже.
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp).drawBehind { weft(thread) }.clearAndSetSemantics {},
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(LABEL))
+                    val letters = listOf("П", "В", "С", "Ч", "П", "С", "В")
+                    week.forEachIndexed { i, day ->
+                        Column(Modifier.width(CELL), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(letters[i], style = sans(11, 600), color = if (day.future) Palette.ink2 else Palette.thread)
+                            Text("${day.date.dayOfMonth}", style = sans(10), color = if (day.future) Palette.ink2 else Palette.thread)
                         }
                     }
                 }
-                Text(row.total, style = sans(12, 600), color = Palette.ink2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                rows.forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().height(32.dp).then(if (row.marks != null) Modifier.drawBehind { weft(thread) } else Modifier)
+                            .semantics(mergeDescendants = true) { contentDescription = "${row.label}: ${if (row.total == "—") "отмечать было нечего" else row.total}" },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(row.label, style = sans(12.5f), color = Palette.ink, modifier = Modifier.width(LABEL), maxLines = 1)
+                        if (row.marks != null) {
+                            row.marks.forEach { MarkCell(it, colors) }
+                        } else {
+                            row.numbers.orEmpty().forEach { n ->
+                                Box(Modifier.width(CELL).height(32.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        when (n) {
+                                            null -> ""
+                                            0 -> "·"
+                                            else -> "$n"
+                                        },
+                                        style = sans(13, 600),
+                                        color = if (n != null && n > 0) Palette.thread else Palette.ink2,
+                                    )
+                                }
+                            }
+                        }
+                        Text(row.total, style = sans(12, 600), color = Palette.ink2, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            // Ячейка дня уже пальца, поэтому нажимается весь столбец, а не только число.
+            Row(Modifier.matchParentSize().padding(start = LABEL)) {
+                week.forEach { day ->
+                    val label = ruDayLong(day.date) + if (day.date == today) ", сегодня" else ""
+                    Box(
+                        Modifier.width(CELL).fillMaxHeight().then(
+                            if (day.future) {
+                                Modifier
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(CELL / 2))
+                                    .clickable(onClickLabel = "открыть записи дня", role = Role.Button) { onDay(day.date) }
+                                    .semantics { contentDescription = label }
+                            },
+                        ),
+                    )
+                }
             }
         }
         val line = Palette.line
@@ -229,6 +320,10 @@ private fun Weave(week: List<WeaveDay>, f: WeekFacts) {
                 style = sans(12, lh = 1.4),
                 color = Palette.ink2,
             )
+            if (week.any { !it.future && (it.before || it.cycle == null) }) {
+                HintText("Нить без бусины — цикл не шёл или записей ещё не было", size = 12)
+            }
+            HintText("Нажми на день, чтобы увидеть его записи", size = 12)
         }
     }
 }
@@ -259,6 +354,7 @@ private fun MarkCell(mark: Mark, colors: BeadColors) {
                 drawArc(colors.thread, 90f, 180f, useCenter = true, topLeft = Offset(c.x - d / 2, c.y - d / 2), size = Size(d, d))
             }
             Mark.FUTURE -> drawCircle(line, radius = 2.dp.toPx(), center = c)
+            Mark.NONE -> Unit
         }
     }
 }
@@ -383,15 +479,40 @@ private fun PastReview(r: WeeklyReview) {
             val body = sans(15, lh = 1.35)
             if (r.adjust.isNotBlank()) Text("Корректировка: ${r.adjust}", style = body, color = Palette.ink, maxLines = if (open) Int.MAX_VALUE else 2)
             if (open) {
-                if (r.worked.isNotBlank()) Text("Сработало: ${r.worked}", style = body, color = Palette.ink)
-                if (r.didnt.isNotBlank()) Text("Не сработало: ${r.didnt}", style = body, color = Palette.ink)
-                if (r.honestyIndex in honestyQuestions.indices) {
-                    HintText("Вопрос: ${honestyQuestions[r.honestyIndex]}")
-                    if (r.honestyNote.isNotBlank()) Text(r.honestyNote, style = body, color = Palette.ink)
-                }
-                if (r.soloWalk) HintText("Была прогулка в одиночестве")
+                ReviewDetails(r)
             }
         }
         Divider()
+    }
+}
+
+/** Обзор целиком, кроме корректировки: она в списке прошлых обзоров видна и в свёрнутой строке. */
+@Composable
+private fun ReviewDetails(r: WeeklyReview) {
+    val body = sans(15, lh = 1.35)
+    if (r.worked.isNotBlank()) Text("Сработало: ${r.worked}", style = body, color = Palette.ink)
+    if (r.didnt.isNotBlank()) Text("Не сработало: ${r.didnt}", style = body, color = Palette.ink)
+    if (r.honestyIndex in honestyQuestions.indices) {
+        HintText("Вопрос: ${honestyQuestions[r.honestyIndex]}")
+        if (r.honestyNote.isNotBlank()) Text(r.honestyNote, style = body, color = Palette.ink)
+    }
+    if (r.soloWalk) HintText("Была прогулка в одиночестве")
+}
+
+/** Обзор открытой прошлой недели — только для чтения. */
+@Composable
+private fun SavedReview(r: WeeklyReview?) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeader("Обзор недели", size = 22)
+        if (r == null) {
+            HintText("Обзор за эту неделю не сохранён.", size = 14)
+        } else {
+            Sheet(gap = 8.dp) {
+                val blank = r.worked.isBlank() && r.didnt.isBlank() && r.adjust.isBlank() && r.honestyIndex !in honestyQuestions.indices && !r.soloWalk
+                if (blank) HintText("Обзор сохранён без текста.", size = 14)
+                if (r.adjust.isNotBlank()) Text("Корректировка: ${r.adjust}", style = sans(15, lh = 1.35), color = Palette.ink)
+                ReviewDetails(r)
+            }
+        }
     }
 }

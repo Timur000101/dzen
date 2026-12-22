@@ -22,6 +22,7 @@ import app.dzen.data.TimerState
 import app.dzen.data.WeeklyReview
 import app.dzen.domain.Cycle
 import app.dzen.domain.CycleStatus
+import app.dzen.domain.Records
 import app.dzen.domain.WeekFacts
 import app.dzen.notify.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
@@ -90,14 +91,22 @@ class DzenViewModel(app: Application) : AndroidViewModel(app) {
         h?.let { Cycle.status(it, c, t) }
     }.state(null)
 
+    /** Факты текущей недели для «Сегодня». */
     val weekFacts: StateFlow<WeekFacts?> = combine(
-        combine(days, checks, activeHabit) { d, c, h -> Triple(d, c, h) },
+        combine(days, checks, habits) { d, c, h -> Triple(d, c, h) },
         sessions,
         env,
         today,
     ) { (d, c, h), s, e, t ->
-        d?.let { Cycle.weekFacts(Cycle.weekStart(t), t, it, c, h?.id, s, e) }
+        d?.let { Cycle.weekFacts(Cycle.weekWeave(Cycle.weekStart(t), t, it, c, h, first = null), s, e) }
     }.state(null)
+
+    /**
+     * Записи для просмотра прошлых недель и дней. null — загружено ещё не всё: пустой список привычек
+     * или сессий иначе выглядел бы как «цикла не было».
+     */
+    val records: StateFlow<Records?> =
+        combine(dao.days(), dao.habits(), dao.habitChecks(), dao.sessions(), dao.envChanges(), ::Records).state(null)
 
     // ---------- День ----------
 

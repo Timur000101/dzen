@@ -100,6 +100,10 @@ import java.util.Locale
 
 private val RU: Locale = Locale.forLanguageTag("ru")
 
+/** «Вторник, 8 декабря». */
+fun ruDayLong(d: LocalDate): String =
+    d.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", RU)).replaceFirstChar { it.uppercase() }
+
 fun ruDate(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("d MMMM", RU))
 
 private val shortMonths = listOf("янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")

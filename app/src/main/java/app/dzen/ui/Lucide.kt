@@ -60,6 +60,9 @@ object Lucide {
     val ChevronDown: ImageVector by icon(
         "m6 9 6 6 6-6",
     )
+    val ChevronLeft: ImageVector by icon(
+        "m15 18-6-6 6-6",
+    )
     val ChevronRight: ImageVector by icon(
         "m9 18 6-6-6-6",
     )

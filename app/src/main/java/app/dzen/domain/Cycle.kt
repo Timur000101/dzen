@@ -15,12 +15,17 @@ import java.time.temporal.TemporalAdjusters
 
 /** Факты недели — не таблица, а несколько чисел, чтобы обзор опирался на данные, а не на ощущения. */
 data class WeekFacts(
+    /** Прошедшие дни недели, начиная с первой записи: столько бусин в каждой строке ткани. */
     val daysElapsed: Int,
     val phoneFreeMornings: Int,
     val prioritiesSet: Int,
     val eveningResets: Int,
     val screensOff: Int,
     val cycleDays: Int,
+    /** Сколько прошедших дней недели шёл цикл — только их можно было отметить. */
+    val cycleElapsed: Int,
+    /** Привычки, чьи циклы шли на этой неделе, по порядку: чтобы было видно, о чём число отметок. */
+    val habits: List<Habit>,
     val breaksTaken: Int,
     val twoMinute: Int,
     val minutes: Map<SessionKind, Int>,
@@ -55,19 +60,56 @@ data class CycleStatus(
 /** Часть дня: от неё зависит, какие станции дня уже пройдены и что раскрыто. */
 enum class DayPhase { MORNING, DAY, EVENING }
 
-/** Один день в «ткани недели»: что из записей было сделано. [future] — день ещё не наступил. */
+/**
+ * Один день в «ткани недели»: что из записей было сделано. [future] — день ещё не наступил,
+ * [before] — приложением ещё не пользовались, это не пропуск.
+ */
 data class WeaveDay(
     val date: LocalDate,
     val future: Boolean,
+    val before: Boolean,
     val phoneFree: Boolean,
     val priorities: Boolean,
-    val cycle: Boolean,
+    /** Циклы, которые шли в этот день, см. [Cycle.cyclesOn]. */
+    val cycles: List<DayCycle>,
     /** Перерывов по плану: 0, 1 или 2 (привычка 5). */
     val breaks: Int,
     val twoMinute: Int,
     val reset: Boolean,
     val screensOff: Boolean,
+) {
+    /** День идёт в счёт итогов недели. */
+    val counted: Boolean get() = !future && !before
+
+    /** true — отмечен, false — нет, null — в этот день цикл не шёл. */
+    val cycle: Boolean? get() = if (cycles.isEmpty()) null else cycles.any { it.done }
+}
+
+/** Записи, из которых складывается история по дням. */
+data class Records(
+    val days: List<DayLog>,
+    val habits: List<Habit>,
+    val checks: List<HabitCheck>,
+    val sessions: List<Session>,
+    val env: List<EnvChange>,
 )
+
+/** Привычка цикла в конкретный день. */
+data class DayCycle(val habit: Habit, val done: Boolean)
+
+/** Всё, что записано за один день. */
+data class DayRecord(
+    val date: LocalDate,
+    val log: DayLog,
+    /** Обычно один цикл; два — если в этот день один закрыли, а другой начали. */
+    val cycles: List<DayCycle>,
+    /** По порядку начала. */
+    val sessions: List<Session>,
+    /** Изменения среды (привычка 2) по порядку записи. */
+    val env: List<EnvChange>,
+) {
+    val isEmpty: Boolean get() = Cycle.isBlank(log) && cycles.none { it.done } && sessions.isEmpty() && env.isEmpty()
+}
 
 object Cycle {
     /** Конец «первого часа» (привычка 1) — после него утро считается прошедшим. */
@@ -79,16 +121,21 @@ object Cycle {
         else -> DayPhase.EVENING
     }
 
-    /** Семь дней недели с [weekStart] для «ткани недели»: дни после [today] помечены как будущие. */
+    /**
+     * Семь дней недели с [weekStart] для «ткани недели»: дни после [today] помечены как будущие,
+     * дни до [first] (см. [firstRecord]) — как ещё не начатые.
+     */
     fun weekWeave(
         weekStart: LocalDate,
         today: LocalDate,
         days: List<DayLog>,
         checks: List<HabitCheck>,
-        habitId: Long?,
+        habits: List<Habit>,
+        first: LocalDate?,
     ): List<WeaveDay> {
         val byDate = days.associateBy { it.date }
-        val checked = checks.filter { it.habitId == habitId }.map { it.date }.toSet()
+        // Записей по дням нет совсем: текущая неделя выглядит как обычно, а прошлые — не пропуски.
+        val from = first ?: weekStart(today)
         return (0L until 7L).map { i ->
             val date = weekStart.plusDays(i)
             val key = date.toString()
@@ -96,15 +143,75 @@ object Cycle {
             WeaveDay(
                 date = date,
                 future = date.isAfter(today),
+                before = date.isBefore(from),
                 phoneFree = log.phoneFreeMorning,
                 priorities = listOf(log.p1, log.p2, log.p3).all(String::isNotBlank),
-                cycle = habitId != null && key in checked,
+                cycles = cyclesOn(date, habits, checks),
                 breaks = (if (log.break1Done) 1 else 0) + (if (log.break2Done) 1 else 0),
                 twoMinute = log.twoMinuteCount,
                 reset = log.resetPhysical && log.resetDump,
                 screensOff = log.screensOff,
             )
         }
+    }
+
+    /**
+     * Циклы, которые шли в этот день. Цикл идёт от начала до последнего дня нити или до закрытия, если оно
+     * раньше: между концом нити и решением «закрепить или продлить» отмечать нечего, это не пропуск.
+     */
+    fun cyclesOn(date: LocalDate, habits: List<Habit>, checks: List<HabitCheck>): List<DayCycle> {
+        val key = date.toString()
+        val checked = checks.filter { it.date == key }.map { it.habitId }.toSet()
+        return habits.mapNotNull { h ->
+            val last = LocalDate.parse(h.startDate).plusDays(h.cycleDays - 1L).toString()
+            val end = h.closedDate?.let { minOf(it, last) } ?: last
+            val done = h.id in checked
+            if (done || key in h.startDate..end) DayCycle(h, done) else null
+        }
+    }
+
+    /** Записи одного дня. */
+    fun dayRecord(date: LocalDate, records: Records): DayRecord {
+        val key = date.toString()
+        return DayRecord(
+            date = date,
+            log = records.days.firstOrNull { it.date == key } ?: DayLog(key),
+            cycles = cyclesOn(date, records.habits, records.checks),
+            sessions = records.sessions.filter { it.date == key }.sortedBy { it.startedAt },
+            env = records.env.filter { it.date == key }.sortedBy { it.id },
+        )
+    }
+
+    /** В дне ничего не записано. Строка в базе при этом может быть: отметку поставили и сняли. */
+    fun isBlank(log: DayLog): Boolean = log.copy(
+        p1 = log.p1.trim(),
+        p2 = log.p2.trim(),
+        p3 = log.p3.trim(),
+        dumpText = log.dumpText.trim(),
+        quietApproval = log.quietApproval.trim(),
+    ) == DayLog(log.date)
+
+    /** День первой записи или null, если записей ещё нет. Перерывы, поставленные на завтра, не считаются. */
+    fun firstRecord(records: Records, today: LocalDate): LocalDate? {
+        val dates = records.days.filterNot(::isBlank).map { it.date } +
+            records.habits.map { it.startDate } +
+            records.checks.map { it.date } +
+            records.sessions.map { it.date } +
+            records.env.map { it.date }
+        return dates.filter { it <= today.toString() }.minOrNull()?.let(LocalDate::parse)
+    }
+
+    /** Самая ранняя неделя, до которой можно листать: с первой записью или первым обзором. */
+    fun firstWeek(records: Records, reviews: List<WeeklyReview>, today: LocalDate): LocalDate =
+        (reviews.map { LocalDate.parse(it.weekStart) } + listOfNotNull(firstRecord(records, today)?.let(::weekStart)) + weekStart(today)).min()
+
+    /**
+     * Какую неделю показать. [selected] — выбранная прошлая неделя, null — текущая: так в полночь
+     * на границе недели текущая сменяется новой, а выбранная остаётся на месте.
+     */
+    fun shownWeek(selected: LocalDate?, firstWeek: LocalDate, today: LocalDate): LocalDate {
+        val current = weekStart(today)
+        return if (selected == null || !selected.isBefore(current)) current else maxOf(selected, firstWeek)
     }
 
     /**
@@ -171,31 +278,23 @@ object Cycle {
             .mapValues { (_, v) -> v.sumOf { it.actualMinutes } }
     }
 
-    /** Факты недели, начинающейся с [weekStart], по сегодняшний день включительно. */
-    fun weekFacts(
-        weekStart: LocalDate,
-        today: LocalDate,
-        days: List<DayLog>,
-        checks: List<HabitCheck>,
-        habitId: Long?,
-        sessions: List<Session>,
-        env: List<EnvChange>,
-    ): WeekFacts {
-        val end = minOf(weekStart.plusDays(6), today)
-        val from = weekStart.toString()
-        val to = end.toString()
-        val week = days.filter { it.date in from..to }
+    /** Факты недели. Считаются по дням ткани из [weekWeave], поэтому числа всегда сходятся с бусинами. */
+    fun weekFacts(week: List<WeaveDay>, sessions: List<Session>, env: List<EnvChange>): WeekFacts {
+        val days = week.filter { it.counted }
+        val dates = days.map { it.date.toString() }.toSet()
         return WeekFacts(
-            daysElapsed = (ChronoUnit.DAYS.between(weekStart, end) + 1).toInt().coerceIn(0, 7),
-            phoneFreeMornings = week.count { it.phoneFreeMorning },
-            prioritiesSet = week.count { listOf(it.p1, it.p2, it.p3).all(String::isNotBlank) },
-            eveningResets = week.count { it.resetPhysical && it.resetDump },
-            screensOff = week.count { it.screensOff },
-            cycleDays = if (habitId == null) 0 else checks.count { it.habitId == habitId && it.date in from..to },
-            breaksTaken = week.sumOf { (if (it.break1Done) 1 else 0) + (if (it.break2Done) 1 else 0) },
-            twoMinute = week.sumOf { it.twoMinuteCount },
-            minutes = sessions.filter { it.date in from..to }.groupBy { it.kind }.mapValues { (_, v) -> v.sumOf { it.actualMinutes } },
-            envChanges = env.count { it.date in from..to },
+            daysElapsed = days.size,
+            phoneFreeMornings = days.count { it.phoneFree },
+            prioritiesSet = days.count { it.priorities },
+            eveningResets = days.count { it.reset },
+            screensOff = days.count { it.screensOff },
+            cycleDays = days.count { it.cycle == true },
+            cycleElapsed = days.count { it.cycle != null },
+            habits = days.flatMap { it.cycles }.map { it.habit }.distinct(),
+            breaksTaken = days.sumOf { it.breaks },
+            twoMinute = days.sumOf { it.twoMinute },
+            minutes = sessions.filter { it.date in dates }.groupBy { it.kind }.mapValues { (_, v) -> v.sumOf { it.actualMinutes } },
+            envChanges = env.count { it.date in dates },
         )
     }
 

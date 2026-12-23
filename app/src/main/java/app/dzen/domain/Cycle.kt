@@ -117,11 +117,24 @@ object Cycle {
     /** Конец «первого часа» (привычка 1) — после него утро считается прошедшим. */
     val MORNING_END: LocalTime = LocalTime.of(9, 0)
 
+    /** Шаги вечернего сброса: порядок, выгрузка из головы, три дела на завтра, экраны. */
+    const val RESET_STEPS = 4
+
     fun dayPhase(now: LocalTime, evening: LocalTime): DayPhase = when {
         now.isBefore(MORNING_END) -> DayPhase.MORNING
         now.isBefore(evening) -> DayPhase.DAY
         else -> DayPhase.EVENING
     }
+
+    /** Записаны все три главных дела дня (привычка 1): ровно три, поэтому одно или два — ещё не список. */
+    fun prioritiesSet(log: DayLog): Boolean = listOf(log.p1, log.p2, log.p3).all(String::isNotBlank)
+
+    /**
+     * Сколько из [RESET_STEPS] шагов сброса сделано вечером дня [log]. Дела на завтра записаны
+     * в [tomorrow]: утром они уже стоят в «Первом часе», и телефон для них не нужен.
+     */
+    fun resetSteps(log: DayLog, tomorrow: DayLog): Int =
+        listOf(log.resetPhysical, log.resetDump, prioritiesSet(tomorrow), log.screensOff).count { it }
 
     /**
      * Семь дней недели с [weekStart] для «ткани недели»: дни после [today] помечены как будущие,
@@ -147,7 +160,7 @@ object Cycle {
                 future = date.isAfter(today),
                 before = date.isBefore(from),
                 phoneFree = log.phoneFreeMorning,
-                priorities = listOf(log.p1, log.p2, log.p3).all(String::isNotBlank),
+                priorities = prioritiesSet(log),
                 cycles = cyclesOn(date, habits, checks),
                 breaks = (if (log.break1Done) 1 else 0) + (if (log.break2Done) 1 else 0),
                 twoMinute = log.twoMinuteCount,
@@ -193,7 +206,7 @@ object Cycle {
         quietApproval = log.quietApproval.trim(),
     ) == DayLog(log.date)
 
-    /** День первой записи или null, если записей ещё нет. Перерывы, поставленные на завтра, не считаются. */
+    /** День первой записи или null, если записей ещё нет. Перерывы и дела, записанные на завтра, не считаются. */
     fun firstRecord(records: Records, today: LocalDate): LocalDate? {
         val dates = records.days.filterNot(::isBlank).map { it.date } +
             records.habits.map { it.startDate } +

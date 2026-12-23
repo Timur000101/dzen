@@ -146,6 +146,41 @@ class CycleTest {
     }
 
     @Test
+    fun `priorities are set only when all three are written`() {
+        val day = DayLog("2026-12-20", p1 = "a", p2 = "b", p3 = "c")
+        assertTrue(Cycle.prioritiesSet(day))
+        assertFalse(Cycle.prioritiesSet(day.copy(p3 = "")))
+        assertFalse(Cycle.prioritiesSet(day.copy(p2 = " ")))
+    }
+
+    @Test
+    fun `evening reset counts tasks of tomorrow, not of today`() {
+        val day = DayLog("2026-12-20")
+        val next = DayLog("2026-12-21")
+        val tasks = next.copy(p1 = "a", p2 = "b", p3 = "c")
+        assertEquals(0, Cycle.resetSteps(day, next))
+        assertEquals(0, Cycle.resetSteps(day.copy(p1 = "a", p2 = "b", p3 = "c"), next))
+        assertEquals(0, Cycle.resetSteps(day, next.copy(p1 = "a", p2 = "b")))
+        assertEquals(1, Cycle.resetSteps(day, tasks))
+        // Отметки завтрашнего дня сегодняшний сброс не закрывают.
+        assertEquals(0, Cycle.resetSteps(day, next.copy(resetPhysical = true, resetDump = true, screensOff = true)))
+        val done = day.copy(resetPhysical = true, resetDump = true, screensOff = true)
+        assertEquals(Cycle.RESET_STEPS - 1, Cycle.resetSteps(done, next))
+        assertEquals(Cycle.RESET_STEPS, Cycle.resetSteps(done, tasks))
+    }
+
+    @Test
+    fun `tasks written in the evening count on their own day`() {
+        val tuesday = LocalDate.of(2026, 12, 15)
+        val days = listOf(DayLog("2026-12-16", p1 = "a", p2 = "b", p3 = "c"))
+        fun facts(today: LocalDate) =
+            Cycle.weekFacts(Cycle.weekWeave(Cycle.weekStart(today), today, days, emptyList(), emptyList(), first = null), emptyList(), emptyList())
+        assertEquals(0, facts(tuesday).prioritiesSet)
+        assertEquals(1, facts(tuesday.plusDays(1)).prioritiesSet)
+        assertNull(Cycle.firstRecord(noRecords.copy(days = days), tuesday))
+    }
+
+    @Test
     fun `week weave splits the week by day`() {
         val monday = Cycle.weekStart(today)
         val wednesday = monday.plusDays(2)

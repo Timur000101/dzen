@@ -157,7 +157,7 @@ fun FocusScreen(vm: DzenViewModel, outer: PaddingValues, onExit: (save: Boolean)
     TabPage(outer, Nebula.Ember) {
         PageHeader("Фокус", "Одна сессия: работа, отдых или тишина")
         if (settings.focusLock && !lockReady) FocusLockAlert()
-        TimerSetup(onTest = vm::testSignal) { kind, task, minutes ->
+        TimerSetup { kind, task, minutes ->
             vm.startTimer(kind, task, minutes)
             // Без разрешения не видно ни обратного отсчёта в шторке, ни сигнала об окончании.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifications.canPost(context)) {
@@ -175,7 +175,7 @@ fun FocusScreen(vm: DzenViewModel, outer: PaddingValues, onExit: (save: Boolean)
 // ---------- Выбор сессии ----------
 
 @Composable
-private fun TimerSetup(onTest: (SessionKind) -> Unit, onStart: (SessionKind, String, Int) -> Unit) {
+private fun TimerSetup(onStart: (SessionKind, String, Int) -> Unit) {
     var kind by rememberSaveable { mutableStateOf(SessionKind.FOCUS) }
     var minutes by rememberSaveable { mutableIntStateOf(SessionKind.FOCUS.defaultMinutes) }
     var task by rememberSaveable { mutableStateOf("") }
@@ -231,8 +231,6 @@ private fun TimerSetup(onTest: (SessionKind) -> Unit, onStart: (SessionKind, Str
             icon = Lucide.Play,
             enabled = !info.needsTask || task.isNotBlank(),
         )
-        // ВРЕМЕННО: убрать, когда сигнал проверен на телефоне.
-        PillButton("Проверить звук · 10 секунд", { onTest(kind) }, Modifier.fillMaxWidth(), style = PillStyle.RAISE, height = 52.dp, icon = Lucide.Bell)
     }
 }
 

@@ -24,13 +24,8 @@ import java.time.ZoneId
 class FocusTimer(private val context: Context, private val prefs: Prefs, private val dao: DzenDao) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun start(kind: SessionKind, task: String, minutes: Int) =
-        start(TimerState(kind, task.trim(), minutes.coerceIn(1, 240), System.currentTimeMillis()))
-
-    /** ВРЕМЕННО, проверка сигнала: сессия на минуту, от которой осталось 10 секунд. */
-    fun test(kind: SessionKind) = start(TimerState(kind, "", 1, System.currentTimeMillis() - 50_000))
-
-    private fun start(state: TimerState) {
+    fun start(kind: SessionKind, task: String, minutes: Int) {
+        val state = TimerState(kind, task.trim(), minutes.coerceIn(1, 240), System.currentTimeMillis())
         prefs.startTimer(state)
         ReminderScheduler.scheduleTimer(context, state.endsAt)
         EndSignalService.stop()

@@ -154,7 +154,7 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_TIMER -> {
                 val timer = context.container.prefs.timer.value
                 Notifications.cancel(context, Notifications.ID_RUNNING)
-                if (timer != null) Notifications.showTimerEnd(context, timer)
+                if (timer != null) EndSignalService.start(context, timer)
             }
         }
     }
@@ -172,7 +172,7 @@ class BootReceiver : BroadcastReceiver() {
             } else {
                 // Сессия закончилась, но не записана. Сигнал слышен и в «Не беспокоить»,
                 // поэтому ночная перезагрузка не должна включать его заново.
-                Notifications.showTimerEnd(app, it, silent = true)
+                Notifications.showTimerEnd(app, it)
             }
         }
         val pending = goAsync()

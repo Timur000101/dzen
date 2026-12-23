@@ -8,40 +8,18 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.net.Uri
 import android.os.Build
-import androidx.annotation.RawRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.dzen.MainActivity
 import app.dzen.R
-import app.dzen.data.SessionKind
 import app.dzen.data.TimerState
-
-/**
- * Сигнал об окончании сессии: по звуку слышно, что закончилось, — на экран смотреть не нужно.
- * Канал свой у каждого звука, потому что после создания канала его звук уже не поменять.
- */
-private enum class EndSignal(val channel: String, @RawRes val sound: Int, val title: String, val about: String) {
-    WORK("timer_work_end", R.raw.timer_work_end, "Конец фокуса", "Сигнал об окончании «Однозадачности» и «Глубокой работы»"),
-    REST("timer_rest_end", R.raw.timer_rest_end, "Конец отдыха", "Сигнал об окончании отдыха"),
-    SILENCE("timer_silence_end", R.raw.timer_silence_end, "Конец тишины", "Сигнал об окончании тишины"),
-    ;
-
-    companion object {
-        fun of(kind: SessionKind): EndSignal = when (kind) {
-            SessionKind.FOCUS, SessionKind.WORK -> WORK
-            SessionKind.REST -> REST
-            SessionKind.SILENCE -> SILENCE
-        }
-    }
-}
 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
     const val CHANNEL_RUNNING = "timer_running"
+    const val CHANNEL_END = "timer_end"
 
     const val ID_EVENING = 1
     const val ID_WEEKLY = 2
@@ -56,22 +34,15 @@ object Notifications {
                 description = "Вечерний сброс, еженедельный обзор и запланированные перерывы"
             },
         )
-        // Звук помечен как будильник: такой сигнал проходит через «Не беспокоить» и беззвучный режим
-        // без особого доступа. Сам фокус часто и проходит в «Не беспокоить».
-        val alarm = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        EndSignal.entries.forEach { signal ->
-            nm.createNotificationChannel(
-                NotificationChannel(signal.channel, signal.title, NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = signal.about
-                    setSound(soundUri(context, signal.sound), alarm)
-                },
-            )
-        }
-        // Прежний общий канал со стандартным звуком уведомления.
-        nm.deleteNotificationChannel("timer")
+        // Без звука: сигнал играет EndSignalService, иначе он звучал бы дважды.
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_END, "Конец сессии", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Фокус, отдых или тишина закончились. Сам сигнал звучит на громкости будильника"
+                setSound(null, null)
+            },
+        )
+        // Прежние каналы, у которых был свой звук: у созданного канала его уже не убрать.
+        listOf("timer", "timer_work_end", "timer_rest_end", "timer_silence_end").forEach(nm::deleteNotificationChannel)
         // Отдельный тихий канал: обратный отсчёт не должен звенеть и всплывать.
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_RUNNING, "Обратный отсчёт", NotificationManager.IMPORTANCE_LOW).apply {
@@ -85,10 +56,6 @@ object Notifications {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-
-    /** Адрес по имени, а не по номеру: канал хранит его между обновлениями, а номера ресурсов меняются. */
-    private fun soundUri(context: Context, @RawRes sound: Int): Uri =
-        Uri.parse("android.resource://${context.packageName}/raw/${context.resources.getResourceEntryName(sound)}")
 
     fun show(context: Context, id: Int, title: String, text: String) {
         if (!canPost(context)) return
@@ -105,20 +72,23 @@ object Notifications {
         post(context, id, notification)
     }
 
-    /** Время вышло. [silent] — напомнить без звука, если сигнал уже звучал или опоздал. */
-    fun showTimerEnd(context: Context, timer: TimerState, silent: Boolean = false) {
-        if (!canPost(context)) return
-        val notification = NotificationCompat.Builder(context, EndSignal.of(timer.kind).channel)
+    /** Время вышло. [timer] = null, если сессию успели закончить: такое уведомление сразу убирается. */
+    fun timerEnd(context: Context, timer: TimerState?): Notification =
+        NotificationCompat.Builder(context, CHANNEL_END)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("${timer.kind.title}: ${timer.plannedMinutes} мин прошли")
+            .setContentTitle(timer?.let { "${it.kind.title}: ${it.plannedMinutes} мин прошли" } ?: "Сессия закончена")
             .setContentText("Открой приложение, чтобы записать сессию.")
             .setContentIntent(open(context, ID_TIMER, MainActivity.focusIntent(context)))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setSilent(silent)
+            // Иначе система может придержать уведомление службы на несколько секунд.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
-        post(context, ID_TIMER, notification)
+
+    /** Уведомление об окончании без звука. */
+    fun showTimerEnd(context: Context, timer: TimerState) {
+        if (canPost(context)) post(context, ID_TIMER, timerEnd(context, timer))
     }
 
     /**

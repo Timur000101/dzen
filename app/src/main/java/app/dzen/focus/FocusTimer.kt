@@ -7,6 +7,7 @@ import app.dzen.data.Session
 import app.dzen.data.SessionKind
 import app.dzen.data.TimerState
 import app.dzen.domain.Cycle
+import app.dzen.notify.EndSignalService
 import app.dzen.notify.Notifications
 import app.dzen.notify.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +28,7 @@ class FocusTimer(private val context: Context, private val prefs: Prefs, private
         val state = TimerState(kind, task.trim(), minutes.coerceIn(1, 240), System.currentTimeMillis())
         prefs.startTimer(state)
         ReminderScheduler.scheduleTimer(context, state.endsAt)
+        EndSignalService.stop()
         Notifications.cancel(context, Notifications.ID_TIMER)
         Notifications.showRunning(context, state)
     }
@@ -40,6 +42,7 @@ class FocusTimer(private val context: Context, private val prefs: Prefs, private
         val state = prefs.clearTimer() ?: return
         ReminderScheduler.cancelTimer(context)
         Notifications.cancel(context, Notifications.ID_RUNNING)
+        EndSignalService.stop()
         Notifications.cancel(context, Notifications.ID_TIMER)
         if (!save) return
         val minutes = Cycle.sessionMinutes(state.startedAt, state.plannedMinutes, System.currentTimeMillis())

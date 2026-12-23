@@ -154,15 +154,7 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_TIMER -> {
                 val timer = context.container.prefs.timer.value
                 Notifications.cancel(context, Notifications.ID_RUNNING)
-                if (timer != null) {
-                    Notifications.show(
-                        context,
-                        Notifications.ID_TIMER,
-                        "${timer.kind.title}: ${timer.plannedMinutes} мин прошли",
-                        "Открой приложение, чтобы записать сессию.",
-                        Notifications.CHANNEL_TIMER,
-                    )
-                }
+                if (timer != null) Notifications.showTimerEnd(context, timer)
             }
         }
     }
@@ -174,8 +166,14 @@ class BootReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         ReminderScheduler.scheduleAll(app)
         app.container.prefs.timer.value?.let {
-            ReminderScheduler.scheduleTimer(app, it.endsAt)
-            Notifications.showRunning(app, it)
+            if (it.endsAt > System.currentTimeMillis()) {
+                ReminderScheduler.scheduleTimer(app, it.endsAt)
+                Notifications.showRunning(app, it)
+            } else {
+                // Сессия закончилась, но не записана. Сигнал слышен и в «Не беспокоить»,
+                // поэтому ночная перезагрузка не должна включать его заново.
+                Notifications.showTimerEnd(app, it, silent = true)
+            }
         }
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {

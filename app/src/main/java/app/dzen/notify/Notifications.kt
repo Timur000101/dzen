@@ -8,17 +8,39 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
+import androidx.annotation.RawRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.dzen.MainActivity
 import app.dzen.R
+import app.dzen.data.SessionKind
 import app.dzen.data.TimerState
+
+/**
+ * Сигнал об окончании сессии: по звуку слышно, что закончилось, — на экран смотреть не нужно.
+ * Канал свой у каждого звука, потому что после создания канала его звук уже не поменять.
+ */
+private enum class EndSignal(val channel: String, @RawRes val sound: Int, val title: String, val about: String) {
+    WORK("timer_work_end", R.raw.timer_work_end, "Конец фокуса", "Сигнал об окончании «Однозадачности» и «Глубокой работы»"),
+    REST("timer_rest_end", R.raw.timer_rest_end, "Конец отдыха", "Сигнал об окончании отдыха"),
+    SILENCE("timer_silence_end", R.raw.timer_silence_end, "Конец тишины", "Сигнал об окончании тишины"),
+    ;
+
+    companion object {
+        fun of(kind: SessionKind): EndSignal = when (kind) {
+            SessionKind.FOCUS, SessionKind.WORK -> WORK
+            SessionKind.REST -> REST
+            SessionKind.SILENCE -> SILENCE
+        }
+    }
+}
 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
-    const val CHANNEL_TIMER = "timer"
     const val CHANNEL_RUNNING = "timer_running"
 
     const val ID_EVENING = 1
@@ -34,11 +56,22 @@ object Notifications {
                 description = "Вечерний сброс, еженедельный обзор и запланированные перерывы"
             },
         )
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_TIMER, "Таймер", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Сигнал об окончании фокуса, отдыха или тишины"
-            },
-        )
+        // Звук помечен как будильник: такой сигнал проходит через «Не беспокоить» и беззвучный режим
+        // без особого доступа. Сам фокус часто и проходит в «Не беспокоить».
+        val alarm = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        EndSignal.entries.forEach { signal ->
+            nm.createNotificationChannel(
+                NotificationChannel(signal.channel, signal.title, NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = signal.about
+                    setSound(soundUri(context, signal.sound), alarm)
+                },
+            )
+        }
+        // Прежний общий канал со стандартным звуком уведомления.
+        nm.deleteNotificationChannel("timer")
         // Отдельный тихий канал: обратный отсчёт не должен звенеть и всплывать.
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_RUNNING, "Обратный отсчёт", NotificationManager.IMPORTANCE_LOW).apply {
@@ -53,23 +86,39 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun show(context: Context, id: Int, title: String, text: String, channel: String = CHANNEL_REMINDERS) {
+    /** Адрес по имени, а не по номеру: канал хранит его между обновлениями, а номера ресурсов меняются. */
+    private fun soundUri(context: Context, @RawRes sound: Int): Uri =
+        Uri.parse("android.resource://${context.packageName}/raw/${context.resources.getResourceEntryName(sound)}")
+
+    fun show(context: Context, id: Int, title: String, text: String) {
         if (!canPost(context)) return
-        val intent = if (channel == CHANNEL_TIMER) {
-            MainActivity.focusIntent(context)
-        } else {
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-        val notification = NotificationCompat.Builder(context, channel)
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open(context, id, intent))
             .setAutoCancel(true)
-            .setPriority(if (channel == CHANNEL_TIMER) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         post(context, id, notification)
+    }
+
+    /** Время вышло. [silent] — напомнить без звука, если сигнал уже звучал или опоздал. */
+    fun showTimerEnd(context: Context, timer: TimerState, silent: Boolean = false) {
+        if (!canPost(context)) return
+        val notification = NotificationCompat.Builder(context, EndSignal.of(timer.kind).channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("${timer.kind.title}: ${timer.plannedMinutes} мин прошли")
+            .setContentText("Открой приложение, чтобы записать сессию.")
+            .setContentIntent(open(context, ID_TIMER, MainActivity.focusIntent(context)))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSilent(silent)
+            .build()
+        post(context, ID_TIMER, notification)
     }
 
     /**

@@ -5,6 +5,7 @@ import android.content.Context
 import app.dzen.data.DzenDatabase
 import app.dzen.data.Prefs
 import app.dzen.data.Repository
+import app.dzen.focus.FocusTimer
 import app.dzen.notify.Notifications
 import app.dzen.notify.ReminderScheduler
 
@@ -12,6 +13,7 @@ class AppContainer(context: Context) {
     val db: DzenDatabase = DzenDatabase.build(context)
     val repo = Repository(db)
     val prefs = Prefs(context)
+    val focusTimer = FocusTimer(context, prefs, repo.dao)
 }
 
 class DzenApp : Application() {

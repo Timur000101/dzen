@@ -1,6 +1,7 @@
 package app.dzen.notify
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,15 +14,18 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.dzen.MainActivity
 import app.dzen.R
+import app.dzen.data.TimerState
 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
     const val CHANNEL_TIMER = "timer"
+    const val CHANNEL_RUNNING = "timer_running"
 
     const val ID_EVENING = 1
     const val ID_WEEKLY = 2
     const val ID_BREAK = 3
     const val ID_TIMER = 4
+    const val ID_RUNNING = 5
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -35,6 +39,13 @@ object Notifications {
                 description = "Сигнал об окончании фокуса, отдыха или тишины"
             },
         )
+        // Отдельный тихий канал: обратный отсчёт не должен звенеть и всплывать.
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_RUNNING, "Обратный отсчёт", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Сколько осталось до конца сессии"
+                setShowBadge(false)
+            },
+        )
     }
 
     fun canPost(context: Context): Boolean =
@@ -44,21 +55,54 @@ object Notifications {
 
     fun show(context: Context, id: Int, title: String, text: String, channel: String = CHANNEL_REMINDERS) {
         if (!canPost(context)) return
-        val open = PendingIntent.getActivity(
-            context,
-            id,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val intent = if (channel == CHANNEL_TIMER) {
+            MainActivity.focusIntent(context)
+        } else {
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(open)
+            .setContentIntent(open(context, id, intent))
             .setAutoCancel(true)
             .setPriority(if (channel == CHANNEL_TIMER) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .build()
+        post(context, id, notification)
+    }
+
+    /**
+     * Обратный отсчёт в шторке. Время тикает сама система, поэтому фоновая служба не нужна,
+     * а закрытое приложение отсчёт не останавливает.
+     */
+    fun showRunning(context: Context, timer: TimerState) {
+        val left = timer.endsAt - System.currentTimeMillis()
+        if (left <= 0 || !canPost(context)) return
+        val notification = NotificationCompat.Builder(context, CHANNEL_RUNNING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(timer.kind.title)
+            .setContentText(timer.task.ifBlank { "Сессия на ${timer.plannedMinutes} мин" })
+            .setContentIntent(open(context, ID_RUNNING, MainActivity.focusIntent(context)))
+            .setWhen(timer.endsAt)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            // Если сигнал об окончании запоздает, отсчёт не уйдёт в минус.
+            .setTimeoutAfter(left)
+            .build()
+        post(context, ID_RUNNING, notification)
+    }
+
+    fun cancel(context: Context, id: Int) = NotificationManagerCompat.from(context).cancel(id)
+
+    private fun open(context: Context, id: Int, intent: Intent): PendingIntent =
+        PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    private fun post(context: Context, id: Int, notification: Notification) {
         try {
             NotificationManagerCompat.from(context).notify(id, notification)
         } catch (_: SecurityException) {

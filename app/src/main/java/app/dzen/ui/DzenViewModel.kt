@@ -40,8 +40,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.Instant
-import java.time.ZoneId
 
 class DzenViewModel(app: Application) : AndroidViewModel(app) {
     private val container = app.container
@@ -193,33 +191,16 @@ class DzenViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Таймер ----------
 
-    fun startTimer(kind: SessionKind, task: String, minutes: Int) {
-        val state = TimerState(kind, task.trim(), minutes.coerceIn(1, 240), System.currentTimeMillis())
-        prefs.startTimer(state)
-        ReminderScheduler.scheduleTimer(getApplication(), state.endsAt)
-    }
+    fun startTimer(kind: SessionKind, task: String, minutes: Int) = container.focusTimer.start(kind, task, minutes)
 
     /** Завершить таймер. [save] = записать сессию (минуты не больше плана). */
-    fun finishTimer(save: Boolean) {
-        val state = prefs.clearTimer() ?: return
-        ReminderScheduler.cancelTimer(getApplication())
-        if (!save) return
-        val minutes = Cycle.sessionMinutes(state.startedAt, state.plannedMinutes, System.currentTimeMillis())
-        if (minutes <= 0) return
-        val date = Instant.ofEpochMilli(state.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-        viewModelScope.launch {
-            dao.insertSession(
-                Session(
-                    date = date.toString(),
-                    kind = state.kind,
-                    task = state.task,
-                    plannedMinutes = state.plannedMinutes,
-                    actualMinutes = minutes,
-                    startedAt = state.startedAt,
-                ),
-            )
-        }
-    }
+    fun finishTimer(save: Boolean) = container.focusTimer.finish(save)
+
+    /** Фраза, которая прозвучит перед выходом из фокуса: на каждое нажатие — следующая. */
+    fun nextQuote(): Int = prefs.nextQuote(Quotes.all.size)
+
+    /** Разрешение на уведомления дали уже после старта — показать таймер в шторке. */
+    fun showRunningTimer() = container.focusTimer.showRunning()
 
     // ---------- Система: среда, правила, прекращения, тихие цели ----------
 

@@ -8,6 +8,7 @@ import app.dzen.data.HabitCheck
 import app.dzen.data.HabitOutcome
 import app.dzen.data.Session
 import app.dzen.data.SessionKind
+import app.dzen.data.TimerState
 import app.dzen.data.WeeklyReview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.random.Random
 
 class CycleTest {
     private val today = LocalDate.of(2026, 12, 20)
@@ -420,5 +422,54 @@ class CycleTest {
         val young = habit.copy(startDate = today.minusDays(1).toString())
         val strip = Cycle.lastDays(Cycle.status(young, listOf(check(1), check(0)), today), today)
         assertEquals(listOf(null, null, null, null, null, true, true), strip.map { it.second })
+    }
+
+    private val start = 1_000_000_000L
+    private fun timer(kind: SessionKind) = TimerState(kind, "Черновик", 45, start)
+
+    @Test
+    fun `phone is guarded only in work sessions`() {
+        val now = start + 60_000L
+        assertTrue(Cycle.guardsFocus(timer(SessionKind.FOCUS), now))
+        assertTrue(Cycle.guardsFocus(timer(SessionKind.WORK), now))
+        assertFalse(Cycle.guardsFocus(timer(SessionKind.REST), now))
+        assertFalse(Cycle.guardsFocus(timer(SessionKind.SILENCE), now))
+        assertFalse(Cycle.guardsFocus(null, now))
+    }
+
+    @Test
+    fun `guard ends with the planned time even if the session is not saved`() {
+        val t = timer(SessionKind.FOCUS)
+        assertTrue(Cycle.guardsFocus(t, start))
+        assertTrue(Cycle.guardsFocus(t, t.endsAt - 1))
+        assertFalse(Cycle.guardsFocus(t, t.endsAt))
+    }
+
+    @Test
+    fun `clock moved back does not extend the guard`() {
+        assertFalse(Cycle.guardsFocus(timer(SessionKind.WORK), start - 60_000L))
+    }
+
+    @Test
+    fun `every quote is shown once before any repeats`() {
+        var seen = emptyList<Int>()
+        repeat(9) { seen = Cycle.nextQuote(seen, 9, Random(it)) }
+        assertEquals((0..8).toSet(), seen.toSet())
+        assertEquals(9, seen.size)
+    }
+
+    @Test
+    fun `new round of quotes does not start with the last one`() {
+        repeat(50) { seed ->
+            val next = Cycle.nextQuote(listOf(2, 0, 1), 3, Random(seed))
+            assertEquals(1, next.size)
+            assertTrue(next.single() in listOf(0, 2))
+        }
+        assertEquals(listOf(0), Cycle.nextQuote(listOf(0), 1))
+    }
+
+    @Test
+    fun `quotes removed from the list are forgotten`() {
+        assertEquals(listOf(0, 1), Cycle.nextQuote(listOf(7, 0), 2))
     }
 }

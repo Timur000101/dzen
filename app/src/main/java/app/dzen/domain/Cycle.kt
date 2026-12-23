@@ -6,12 +6,14 @@ import app.dzen.data.Habit
 import app.dzen.data.HabitCheck
 import app.dzen.data.Session
 import app.dzen.data.SessionKind
+import app.dzen.data.TimerState
 import app.dzen.data.WeeklyReview
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
+import kotlin.random.Random
 
 /** Факты недели — не таблица, а несколько чисел, чтобы обзор опирался на данные, а не на ощущения. */
 data class WeekFacts(
@@ -302,5 +304,29 @@ object Cycle {
     fun sessionMinutes(startedAt: Long, plannedMinutes: Int, now: Long): Int {
         val elapsed = ((now - startedAt + 30_000L) / 60_000L).toInt().coerceAtLeast(0)
         return minOf(elapsed, plannedMinutes)
+    }
+
+    /** Рабочие режимы (привычки 5 и 11). В отдыхе и тишине телефон и так откладывают в сторону. */
+    fun isWork(kind: SessionKind): Boolean = kind == SessionKind.FOCUS || kind == SessionKind.WORK
+
+    /**
+     * Идёт рабочая сессия: можно закрывать другие приложения и не гасить экран.
+     * Сверяется с часами, а не с тем, записана ли сессия: время вышло — телефон снова обычный.
+     * Нижняя граница нужна, если часы перевели назад: блокировка не должна длиться дольше плана.
+     */
+    fun guardsFocus(timer: TimerState?, now: Long): Boolean =
+        timer != null && isWork(timer.kind) && now >= timer.startedAt && now < timer.endsAt
+
+    /**
+     * Какую фразу показать перед выходом из фокуса. [seen] — номера уже показанных в этом круге, результат —
+     * он же с новой фразой в конце. Порядок случайный, но повтор возможен, только когда прошли все [count],
+     * и никогда — два раза подряд.
+     */
+    fun nextQuote(seen: List<Int>, count: Int, random: Random = Random): List<Int> {
+        val all = (0 until count).toList()
+        val shown = seen.filter { it in all }
+        val left = all - shown.toSet()
+        if (left.isNotEmpty()) return shown + left.random(random)
+        return listOf((all - shown.last()).ifEmpty { all }.random(random))
     }
 }

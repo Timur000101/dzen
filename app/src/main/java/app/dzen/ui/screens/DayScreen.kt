@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +48,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -451,13 +455,13 @@ private fun dayParts(
     twoWeek: Int,
 ): List<DayPart> {
     val tasks = tasks(log)
-    val steps = listOf(log.resetPhysical, log.resetDump, log.screensOff).count { it }
+    val steps = Cycle.resetSteps(log, tomorrow)
     val eveningAt = hhmm(evening.hour, evening.minute)
     val morningEnd = "до ${Cycle.MORNING_END.hour}:00"
     return listOf(
         DayPart(
             "Первый час", morningEnd, Lucide.Sunrise, Palette.blue,
-            about = "$morningEnd · без телефона и три дела",
+            about = "$morningEnd · без телефона, дела — с вечера",
             summary = morningSummary(log),
             done = log.phoneFreeMorning && tasks.isNotEmpty() && tasks.all { it.second },
         ) { MorningContent(vm, log, today) },
@@ -474,11 +478,11 @@ private fun dayParts(
             done = log.twoMinuteCount > 0,
         ) { TwoMinuteContent(vm, log, today, twoWeek) },
         DayPart(
-            "Вечерний сброс", if (steps > 0) "$eveningAt · $steps из 3" else eveningAt, Lucide.Moon, Palette.pink,
+            "Вечерний сброс", if (steps > 0) "$eveningAt · $steps из ${Cycle.RESET_STEPS}" else eveningAt, Lucide.Moon, Palette.pink,
             about = "$eveningAt · четыре шага",
-            summary = "Порядок, список на завтра, экраны",
-            done = steps == 3,
-        ) { EveningContent(vm, log, today) },
+            summary = "Порядок, дела на завтра, экраны",
+            done = steps == Cycle.RESET_STEPS,
+        ) { EveningContent(vm, log, tomorrow, today) },
     )
 }
 
@@ -605,7 +609,14 @@ private fun MorningContent(vm: DzenViewModel, log: DayLog, date: LocalDate) {
         }
     }
     val tasks = tasks(log)
-    HintText("Три главных дела" + if (tasks.isEmpty()) "" else " · ${tasks.count { it.second }} из 3", size = 13)
+    HintText(
+        if (tasks.isEmpty()) {
+            "Три главных дела с вечера не записаны. Впиши, когда пройдут 30 минут без телефона."
+        } else {
+            "Три главных дела · ${tasks.count { it.second }} из 3"
+        },
+        size = 13,
+    )
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         PriorityRow(1, log.p1, log.p1Done, { t -> vm.updateDay(date) { it.copy(p1 = t, p1Done = it.p1Done && t.isNotBlank()) } }) { d -> vm.updateDay(date) { it.copy(p1Done = d) } }
         PriorityRow(2, log.p2, log.p2Done, { t -> vm.updateDay(date) { it.copy(p2 = t, p2Done = it.p2Done && t.isNotBlank()) } }) { d -> vm.updateDay(date) { it.copy(p2Done = d) } }
@@ -790,7 +801,7 @@ private fun TwoMinuteContent(vm: DzenViewModel, log: DayLog, date: LocalDate, we
 // ---------- Привычка 8: вечерний сброс ----------
 
 @Composable
-private fun EveningContent(vm: DzenViewModel, log: DayLog, date: LocalDate) {
+private fun EveningContent(vm: DzenViewModel, log: DayLog, tomorrow: DayLog, date: LocalDate) {
     HintText("15–20 минут. Утро определяется вечером: конкретный список на завтра помогает быстрее уснуть.")
     Sheet(brush = Slopes.pink, radius = 28.dp) {
         StepRow("Порядок вокруг", "посуда, поверхности, одежда на завтра, сумка", log.resetPhysical) { v ->
@@ -810,6 +821,7 @@ private fun EveningContent(vm: DzenViewModel, log: DayLog, date: LocalDate) {
             textStyle = sans(15, lh = 1.45),
             radius = 18.dp,
         )
+        TomorrowTasks(vm, tomorrow, date.plusDays(1))
         StepRow("Экраны выключены", "за 30+ минут до сна, телефон не в постели — можно отметить утром", log.screensOff) { v ->
             vm.updateDay(date) { it.copy(screensOff = v) }
         }
@@ -829,6 +841,58 @@ private fun EveningContent(vm: DzenViewModel, log: DayLog, date: LocalDate) {
     }
 }
 
+/**
+ * Три главных дела (привычка 1) выбираются с вечера, чтобы утром не брать ради них телефон.
+ * Кружок ставится сам, когда записаны все три; нажатие на строку ведёт к первому пустому делу.
+ */
+@Composable
+private fun TomorrowTasks(vm: DzenViewModel, tomorrow: DayLog, date: LocalDate) {
+    val texts = listOf(tomorrow.p1, tomorrow.p2, tomorrow.p3)
+    val written = texts.count { it.isNotBlank() }
+    val focus = remember { List(texts.size) { FocusRequester() } }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = null, indication = null, onClickLabel = "Записать") {
+                focus[texts.indexOfFirst(String::isBlank).coerceAtLeast(0)].requestFocus()
+            }
+            .semantics { stateDescription = "Записано $written из ${texts.size}" },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DzenCheckbox(Cycle.prioritiesSet(tomorrow), ring = stepRing)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Три главных дела на завтра", style = sans(16, 600), color = Palette.text)
+            // Дата — на случай сброса после полуночи: «завтра» тогда уже другой день.
+            Text("${ruDate(date)}: твои, а не чужие", style = sans(13), color = Palette.onColor)
+        }
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TomorrowRow(1, tomorrow.p1, focus[0]) { t -> vm.updateDay(date) { it.copy(p1 = t) } }
+        TomorrowRow(2, tomorrow.p2, focus[1]) { t -> vm.updateDay(date) { it.copy(p2 = t) } }
+        TomorrowRow(3, tomorrow.p3, focus[2]) { t -> vm.updateDay(date) { it.copy(p3 = t) } }
+    }
+}
+
+/** Дело на завтра: только текст, отмечать его ещё рано. */
+@Composable
+private fun TomorrowRow(n: Int, text: String, focus: FocusRequester, onText: (String) -> Unit) {
+    SyncedInline(
+        initial = text,
+        placeholder = "Дело $n",
+        onSave = onText,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0x660A0A0A))
+            .focusRequester(focus)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+}
+
+/** Кольцо пустой отметки на розовой карточке. */
+private val stepRing = Color(0x8CFFFFFF)
+
 @Composable
 private fun StepRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) =
-    CheckRow(title, checked, onChange, hint = hint, hintColor = Palette.onColor, ring = Color(0x8CFFFFFF), weight = 600)
+    CheckRow(title, checked, onChange, hint = hint, hintColor = Palette.onColor, ring = stepRing, weight = 600)

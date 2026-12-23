@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import app.dzen.container
+import app.dzen.data.DayLog
 import app.dzen.domain.Cycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,13 +125,14 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
             ReminderScheduler.ACTION_EVENING -> {
                 val day = dao.day(today.toString())
-                val done = day != null && day.resetPhysical && day.resetDump && day.screensOff
-                if (!done) {
+                val tomorrow = today.plusDays(1).toString()
+                val steps = Cycle.resetSteps(day ?: DayLog(today.toString()), dao.day(tomorrow) ?: DayLog(tomorrow))
+                if (steps < Cycle.RESET_STEPS) {
                     Notifications.show(
                         context,
                         Notifications.ID_EVENING,
                         "Вечерний сброс — 15 минут",
-                        "Убрать поверхности и собрать вещи на завтра, выписать всё из головы, не решая, и выключить экраны. Утро определяется вечером.",
+                        "Убрать поверхности и собрать вещи, выписать всё из головы, не решая, записать три дела на завтра и выключить экраны. Утро определяется вечером.",
                     )
                 }
             }

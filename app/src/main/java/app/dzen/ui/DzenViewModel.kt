@@ -193,6 +193,9 @@ class DzenViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startTimer(kind: SessionKind, task: String, minutes: Int) = container.focusTimer.start(kind, task, minutes)
 
+    /** ВРЕМЕННО: проверка сигнала. */
+    fun testSignal(kind: SessionKind) = container.focusTimer.test(kind)
+
     /** Завершить таймер. [save] = записать сессию (минуты не больше плана). */
     fun finishTimer(save: Boolean) = container.focusTimer.finish(save)
 

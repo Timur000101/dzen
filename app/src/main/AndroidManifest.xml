@@ -10,6 +10,15 @@
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
 
+    <!-- Какие приложения есть на телефоне: чтобы закрывать их во время фокуса и выбирать исключения.
+         Видны только приложения со значком, QUERY_ALL_PACKAGES не нужен. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".DzenApp"
         android:allowBackup="true"
@@ -29,6 +38,30 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Экран «Идёт фокус» поверх закрытого приложения. Живёт в своей задаче, чтобы под ним осталось то
+             приложение, а не «Дзен», и не попадает в список недавних. -->
+        <activity
+            android:name=".focus.FocusLockActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity="app.dzen.lock" />
+
+        <service
+            android:name=".focus.FocusLockService"
+            android:exported="false"
+            android:label="@string/focus_lock_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/focus_lock_service" />
+        </service>
 
         <receiver
             android:name=".notify.ReminderReceiver"

@@ -6,6 +6,7 @@ import app.dzen.data.Habit
 import app.dzen.data.HabitCheck
 import app.dzen.data.Session
 import app.dzen.data.SessionKind
+import app.dzen.data.TimerState
 import app.dzen.data.WeeklyReview
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -303,4 +304,15 @@ object Cycle {
         val elapsed = ((now - startedAt + 30_000L) / 60_000L).toInt().coerceAtLeast(0)
         return minOf(elapsed, plannedMinutes)
     }
+
+    /** Рабочие режимы (привычки 5 и 11). В отдыхе и тишине телефон и так откладывают в сторону. */
+    fun isWork(kind: SessionKind): Boolean = kind == SessionKind.FOCUS || kind == SessionKind.WORK
+
+    /**
+     * Идёт рабочая сессия: можно закрывать другие приложения и не гасить экран.
+     * Сверяется с часами, а не с тем, записана ли сессия: время вышло — телефон снова обычный.
+     * Нижняя граница нужна, если часы перевели назад: блокировка не должна длиться дольше плана.
+     */
+    fun guardsFocus(timer: TimerState?, now: Long): Boolean =
+        timer != null && isWork(timer.kind) && now >= timer.startedAt && now < timer.endsAt
 }

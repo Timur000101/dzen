@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +51,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.dzen.data.TimerState
+import app.dzen.domain.Cycle
 import app.dzen.ui.screens.DayScreen
+import app.dzen.ui.screens.FocusAppsScreen
 import app.dzen.ui.screens.FocusScreen
 import app.dzen.ui.screens.HabitsScreen
 import app.dzen.ui.screens.SettingsScreen
@@ -72,13 +75,19 @@ private val tabs = listOf(
 )
 
 @Composable
-fun DzenRoot() {
+fun DzenRoot(focusRequests: Int) {
     val vm: DzenViewModel = viewModel()
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val onTab = route == FOCUS || tabs.any { it.route == route }
     val timer by vm.timer.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+
+    KeepScreenOn(timer, settings.keepScreenOn)
+    LaunchedEffect(focusRequests) {
+        if (focusRequests > 0) nav.navigateTab(FOCUS)
+    }
 
     Scaffold(
         containerColor = Palette.bg,
@@ -94,6 +103,24 @@ fun DzenRoot() {
             composable("week") { WeekScreen(vm, nav, padding) }
             composable("habits") { HabitsScreen(vm, nav, padding) }
             composable("settings") { SettingsScreen(vm, nav) }
+            composable("focus-apps") { FocusAppsScreen(vm, nav) }
+        }
+    }
+}
+
+/** Экран не гаснет, пока идёт рабочая сессия и открыт «Дзен» — на любой вкладке. */
+@Composable
+private fun KeepScreenOn(timer: TimerState?, enabled: Boolean) {
+    val view = LocalView.current
+    LaunchedEffect(timer, enabled) {
+        if (!enabled) return@LaunchedEffect
+        try {
+            while (Cycle.guardsFocus(timer, System.currentTimeMillis())) {
+                view.keepScreenOn = true
+                delay(1_000)
+            }
+        } finally {
+            view.keepScreenOn = false
         }
     }
 }

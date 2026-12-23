@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import app.dzen.focus.FocusLock
 import app.dzen.notify.Notifications
 import app.dzen.ui.ChoiceChip
 import app.dzen.ui.DzenSwitch
@@ -55,6 +56,7 @@ import app.dzen.ui.Sheet
 import app.dzen.ui.TabPage
 import app.dzen.ui.TimeDialog
 import app.dzen.ui.hhmm
+import app.dzen.ui.plural
 import app.dzen.ui.theme.Palette
 import app.dzen.ui.theme.Slopes
 import app.dzen.ui.theme.sans
@@ -74,6 +76,7 @@ fun SettingsScreen(vm: DzenViewModel, nav: NavController) {
     val today by vm.today.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var canPost by remember { mutableStateOf(Notifications.canPost(context)) }
+    val lockReady = rememberLockReady()
     var picking by remember { mutableStateOf<TimeTarget?>(null) }
     var exportResult by remember { mutableStateOf<String?>(null) }
 
@@ -144,6 +147,25 @@ fun SettingsScreen(vm: DzenViewModel, nav: NavController) {
                     vm.updateSettings { it.copy(breakReminders = v) }
                 }
                 HintText("Напоминания неточные: Android может сдвинуть их на несколько минут ради экономии батареи. Сигнал таймера — точный.", size = 13)
+            }
+
+            Section("Фокус", gap = 8.dp) {
+                SwitchCard(
+                    "Закрывать другие приложения",
+                    "Пока идёт «Однозадачность» или «Глубокая работа». Откроются сами, когда выйдет время или ты закончишь сессию.",
+                    settings.focusLock,
+                ) { v -> vm.updateSettings { it.copy(focusLock = v) } }
+                if (settings.focusLock) {
+                    if (!lockReady) FocusLockAlert()
+                    // Удалённые приложения остаются в наборе, но в счёт не идут.
+                    val allowed = remember(settings.focusAllowed) { settings.focusAllowed.count { FocusLock.hasIcon(context, it) } }
+                    ExceptionsCard(allowed) { nav.navigate("focus-apps") }
+                }
+                SwitchCard(
+                    "Не гасить экран",
+                    "В тех же двух режимах, пока открыт «Дзен». Кнопка питания гасит экран как обычно.",
+                    settings.keepScreenOn,
+                ) { v -> vm.updateSettings { it.copy(keepScreenOn = v) } }
             }
 
             Section("Данные", gap = 8.dp) {
@@ -243,6 +265,30 @@ private fun SwitchCard(title: String, hint: String, checked: Boolean, enabled: B
             Text(hint, style = sans(13, lh = 1.4), color = Palette.muted)
         }
         DzenSwitch(checked, onChange, enabled = enabled, dim = false)
+    }
+}
+
+@Composable
+private fun ExceptionsCard(count: Int, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Palette.card)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Исключения", style = sans(16, 500), color = Palette.text)
+            Text(
+                if (count == 0) "Телефон, будильник и настройки доступны всегда" else "$count ${plural(count, "приложение", "приложения", "приложений")}",
+                style = sans(13, lh = 1.4),
+                color = Palette.muted,
+            )
+        }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = Palette.muted, modifier = Modifier.size(20.dp))
     }
 }
 

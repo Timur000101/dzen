@@ -153,6 +153,7 @@ class ReminderReceiver : BroadcastReceiver() {
             )
             ReminderScheduler.ACTION_TIMER -> {
                 val timer = context.container.prefs.timer.value
+                Notifications.cancel(context, Notifications.ID_RUNNING)
                 if (timer != null) {
                     Notifications.show(
                         context,
@@ -172,7 +173,10 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         ReminderScheduler.scheduleAll(app)
-        app.container.prefs.timer.value?.let { ReminderScheduler.scheduleTimer(app, it.endsAt) }
+        app.container.prefs.timer.value?.let {
+            ReminderScheduler.scheduleTimer(app, it.endsAt)
+            Notifications.showRunning(app, it)
+        }
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {

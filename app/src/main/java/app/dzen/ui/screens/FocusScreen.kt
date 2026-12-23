@@ -1,5 +1,9 @@
 package app.dzen.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +48,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +65,7 @@ import app.dzen.data.Session
 import app.dzen.data.SessionKind
 import app.dzen.data.TimerState
 import app.dzen.domain.Cycle
+import app.dzen.notify.Notifications
 import app.dzen.ui.Dot
 import app.dzen.ui.DzenViewModel
 import app.dzen.ui.FieldBox
@@ -135,15 +141,29 @@ fun FocusScreen(vm: DzenViewModel, outer: PaddingValues) {
     val timer by vm.timer.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val lockReady = rememberLockReady()
+    val context = LocalContext.current
+    // Здесь, а не в TimerSetup: он исчезает сразу после старта, и ответ на запрос потерялся бы.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.showRunningTimer()
+    }
 
     val t = timer
     if (t != null) {
-        RunningTimer(vm, t, outer)
+        RunningTimer(vm, t, locked = settings.focusLock && lockReady, outer)
         return
     }
     TabPage(outer, Nebula.Ember) {
         PageHeader("Фокус", "Одна сессия: работа, отдых или тишина")
-        TimerSetup(vm)
+        if (settings.focusLock && !lockReady) FocusLockAlert()
+        TimerSetup { kind, task, minutes ->
+            vm.startTimer(kind, task, minutes)
+            // Без разрешения не видно ни обратного отсчёта в шторке, ни сигнала об окончании.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Notifications.canPost(context)) {
+                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
         WeekMinutes(sessions, today)
         val recent = sessions.take(15)
         if (recent.isNotEmpty()) {
@@ -155,7 +175,7 @@ fun FocusScreen(vm: DzenViewModel, outer: PaddingValues) {
 // ---------- Выбор сессии ----------
 
 @Composable
-private fun TimerSetup(vm: DzenViewModel) {
+private fun TimerSetup(onStart: (SessionKind, String, Int) -> Unit) {
     var kind by rememberSaveable { mutableStateOf(SessionKind.FOCUS) }
     var minutes by rememberSaveable { mutableIntStateOf(SessionKind.FOCUS.defaultMinutes) }
     var task by rememberSaveable { mutableStateOf("") }
@@ -206,7 +226,7 @@ private fun TimerSetup(vm: DzenViewModel) {
         }
         PillButton(
             "Начать · $minutes ${plural(minutes, "минута", "минуты", "минут")}",
-            { vm.startTimer(kind, if (info.needsTask) task.trim() else "", minutes) },
+            { onStart(kind, if (info.needsTask) task.trim() else "", minutes) },
             Modifier.fillMaxWidth(),
             icon = Lucide.Play,
             enabled = !info.needsTask || task.isNotBlank(),
@@ -259,7 +279,7 @@ private fun Stick(minutes: Int, name: String, selected: Boolean, modifier: Modif
 // ---------- Идёт сессия ----------
 
 @Composable
-private fun RunningTimer(vm: DzenViewModel, t: TimerState, outer: PaddingValues) {
+private fun RunningTimer(vm: DzenViewModel, t: TimerState, locked: Boolean, outer: PaddingValues) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(t.startedAt) {
         while (true) {
@@ -271,7 +291,7 @@ private fun RunningTimer(vm: DzenViewModel, t: TimerState, outer: PaddingValues)
     val left = (t.endsAt - now).coerceAtLeast(0)
     val finished = left == 0L
     val info = t.kind.info
-    val work = t.kind == SessionKind.WORK || t.kind == SessionKind.FOCUS
+    val work = Cycle.isWork(t.kind)
 
     Box(Modifier.fillMaxSize().background(Palette.bg)) {
         NebulaFill(Nebula.Ember, Modifier.fillMaxWidth().height(560.dp))
@@ -317,6 +337,7 @@ private fun RunningTimer(vm: DzenViewModel, t: TimerState, outer: PaddingValues)
                         when {
                             finished && work -> "Запиши сессию. После рабочего блока — настоящий отдых: прогулка, окно, тишина."
                             finished -> "Запиши сессию: в неделе будет видно, сколько было отдыха и тишины."
+                            work && locked -> "Другие приложения закрыты до конца сессии. Сигнал прозвучит по окончании."
                             t.kind == SessionKind.SILENCE -> "Отложи телефон. Сигнал прозвучит по окончании."
                             else -> "Сигнал прозвучит по окончании — можно убрать телефон. Таймер идёт и при закрытом приложении."
                         },
@@ -423,7 +444,7 @@ private fun IncenseTimer(totalMinutes: Int, elapsedMinutes: Float, modifier: Mod
 
 /** Остаток времени: 76 sp по макету, а если рядом с палочкой столько не помещается — мельче. */
 @Composable
-private fun Countdown(text: String) {
+internal fun Countdown(text: String) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         fun style(size: Int) = sans(size, 300, 1.0).copy(letterSpacing = (-0.046).em)

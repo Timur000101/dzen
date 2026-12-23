@@ -18,8 +18,8 @@ import app.dzen.data.TimerState
 
 object Notifications {
     const val CHANNEL_REMINDERS = "reminders"
-    const val CHANNEL_TIMER = "timer"
     const val CHANNEL_RUNNING = "timer_running"
+    const val CHANNEL_END = "timer_end"
 
     const val ID_EVENING = 1
     const val ID_WEEKLY = 2
@@ -34,11 +34,15 @@ object Notifications {
                 description = "Вечерний сброс, еженедельный обзор и запланированные перерывы"
             },
         )
+        // Без звука: сигнал играет EndSignalService, иначе он звучал бы дважды.
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_TIMER, "Таймер", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Сигнал об окончании фокуса, отдыха или тишины"
+            NotificationChannel(CHANNEL_END, "Конец сессии", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Фокус, отдых или тишина закончились. Сам сигнал звучит на громкости будильника"
+                setSound(null, null)
             },
         )
+        // Прежние каналы, у которых был свой звук: у созданного канала его уже не убрать.
+        listOf("timer", "timer_work_end", "timer_rest_end", "timer_silence_end").forEach(nm::deleteNotificationChannel)
         // Отдельный тихий канал: обратный отсчёт не должен звенеть и всплывать.
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_RUNNING, "Обратный отсчёт", NotificationManager.IMPORTANCE_LOW).apply {
@@ -53,23 +57,38 @@ object Notifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun show(context: Context, id: Int, title: String, text: String, channel: String = CHANNEL_REMINDERS) {
+    fun show(context: Context, id: Int, title: String, text: String) {
         if (!canPost(context)) return
-        val intent = if (channel == CHANNEL_TIMER) {
-            MainActivity.focusIntent(context)
-        } else {
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        }
-        val notification = NotificationCompat.Builder(context, channel)
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open(context, id, intent))
             .setAutoCancel(true)
-            .setPriority(if (channel == CHANNEL_TIMER) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         post(context, id, notification)
+    }
+
+    /** Время вышло. [timer] = null, если сессию успели закончить: такое уведомление сразу убирается. */
+    fun timerEnd(context: Context, timer: TimerState?): Notification =
+        NotificationCompat.Builder(context, CHANNEL_END)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(timer?.let { "${it.kind.title}: ${it.plannedMinutes} мин прошли" } ?: "Сессия закончена")
+            .setContentText("Открой приложение, чтобы записать сессию.")
+            .setContentIntent(open(context, ID_TIMER, MainActivity.focusIntent(context)))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            // Иначе система может придержать уведомление службы на несколько секунд.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+
+    /** Уведомление об окончании без звука. */
+    fun showTimerEnd(context: Context, timer: TimerState) {
+        if (canPost(context)) post(context, ID_TIMER, timerEnd(context, timer))
     }
 
     /**

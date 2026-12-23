@@ -166,6 +166,11 @@ fun SettingsScreen(vm: DzenViewModel, nav: NavController) {
                     "В тех же двух режимах, пока открыт «Дзен». Кнопка питания гасит экран как обычно.",
                     settings.keepScreenOn,
                 ) { v -> vm.updateSettings { it.copy(keepScreenOn = v) } }
+                HintText(
+                    "Сигнал об окончании слышен и в «Не беспокоить», и в беззвучном режиме: он звучит на громкости будильника. " +
+                        "Если «Не беспокоить» глушит и будильники, сигнала не будет.",
+                    size = 13,
+                )
             }
 
             Section("Данные", gap = 8.dp) {

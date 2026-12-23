@@ -196,6 +196,9 @@ class DzenViewModel(app: Application) : AndroidViewModel(app) {
     /** Завершить таймер. [save] = записать сессию (минуты не больше плана). */
     fun finishTimer(save: Boolean) = container.focusTimer.finish(save)
 
+    /** Фраза, которая прозвучит перед выходом из фокуса: на каждое нажатие — следующая. */
+    fun nextQuote(): Int = prefs.nextQuote(Quotes.all.size)
+
     /** Разрешение на уведомления дали уже после старта — показать таймер в шторке. */
     fun showRunningTimer() = container.focusTimer.showRunning()
 

@@ -137,7 +137,7 @@ private val SessionKind.info: ModeInfo
     }
 
 @Composable
-fun FocusScreen(vm: DzenViewModel, outer: PaddingValues) {
+fun FocusScreen(vm: DzenViewModel, outer: PaddingValues, onExit: (save: Boolean) -> Unit) {
     val timer by vm.timer.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -151,7 +151,7 @@ fun FocusScreen(vm: DzenViewModel, outer: PaddingValues) {
 
     val t = timer
     if (t != null) {
-        RunningTimer(vm, t, locked = settings.focusLock && lockReady, outer)
+        RunningTimer(vm, t, locked = settings.focusLock && lockReady, outer, onExit)
         return
     }
     TabPage(outer, Nebula.Ember) {
@@ -279,7 +279,7 @@ private fun Stick(minutes: Int, name: String, selected: Boolean, modifier: Modif
 // ---------- Идёт сессия ----------
 
 @Composable
-private fun RunningTimer(vm: DzenViewModel, t: TimerState, locked: Boolean, outer: PaddingValues) {
+private fun RunningTimer(vm: DzenViewModel, t: TimerState, locked: Boolean, outer: PaddingValues, onExit: (save: Boolean) -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(t.startedAt) {
         while (true) {
@@ -292,6 +292,8 @@ private fun RunningTimer(vm: DzenViewModel, t: TimerState, locked: Boolean, oute
     val finished = left == 0L
     val info = t.kind.info
     val work = Cycle.isWork(t.kind)
+    // Рабочую сессию раньше времени не закончить одним нажатием: сначала прозвучит фраза.
+    val stop = { save: Boolean -> if (Cycle.guardsFocus(t, System.currentTimeMillis())) onExit(save) else vm.finishTimer(save) }
 
     Box(Modifier.fillMaxSize().background(Palette.bg)) {
         NebulaFill(Nebula.Ember, Modifier.fillMaxWidth().height(560.dp))
@@ -364,13 +366,13 @@ private fun RunningTimer(vm: DzenViewModel, t: TimerState, locked: Boolean, oute
                 val done = Cycle.sessionMinutes(t.startedAt, t.plannedMinutes, now)
                 PillButton(
                     if (done > 0) "Закончить и записать ${formatMinutes(done)}" else "Закончить и записать",
-                    { vm.finishTimer(save = true) },
+                    { stop(true) },
                     Modifier.fillMaxWidth(),
                     icon = Lucide.Square,
                     enabled = done > 0,
                 )
             }
-            PillButton("Отменить без записи", { vm.finishTimer(save = false) }, Modifier.fillMaxWidth(), style = PillStyle.CARD, height = 52.dp)
+            PillButton("Отменить без записи", { stop(false) }, Modifier.fillMaxWidth(), style = PillStyle.CARD, height = 52.dp)
         }
     }
 }

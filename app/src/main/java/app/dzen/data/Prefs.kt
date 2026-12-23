@@ -1,6 +1,7 @@
 package app.dzen.data
 
 import android.content.Context
+import app.dzen.domain.Cycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,6 +75,14 @@ class Prefs(context: Context) {
         sp.edit().remove("timer_kind").remove("timer_task").remove("timer_planned").remove("timer_start").apply()
         _timer.value = null
         return current
+    }
+
+    /** Номер фразы для выхода из фокуса. Помнит круг и между запусками, поэтому фразы не повторяются подряд. */
+    fun nextQuote(count: Int): Int {
+        val seen = sp.getString("quotes_seen", null).orEmpty().split(',').mapNotNull { it.toIntOrNull() }
+        val next = Cycle.nextQuote(seen, count)
+        sp.edit().putString("quotes_seen", next.joinToString(",")).apply()
+        return next.last()
     }
 
     private fun readSettings(): Settings {

@@ -13,6 +13,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
+import kotlin.random.Random
 
 /** Факты недели — не таблица, а несколько чисел, чтобы обзор опирался на данные, а не на ощущения. */
 data class WeekFacts(
@@ -315,4 +316,17 @@ object Cycle {
      */
     fun guardsFocus(timer: TimerState?, now: Long): Boolean =
         timer != null && isWork(timer.kind) && now >= timer.startedAt && now < timer.endsAt
+
+    /**
+     * Какую фразу показать перед выходом из фокуса. [seen] — номера уже показанных в этом круге, результат —
+     * он же с новой фразой в конце. Порядок случайный, но повтор возможен, только когда прошли все [count],
+     * и никогда — два раза подряд.
+     */
+    fun nextQuote(seen: List<Int>, count: Int, random: Random = Random): List<Int> {
+        val all = (0 until count).toList()
+        val shown = seen.filter { it in all }
+        val left = all - shown.toSet()
+        if (left.isNotEmpty()) return shown + left.random(random)
+        return listOf((all - shown.last()).ifEmpty { all }.random(random))
+    }
 }

@@ -87,7 +87,7 @@ import kotlinx.coroutines.withContext
 
 /** [app] — название закрытого приложения. [onOver] вызывается, когда сессия закончилась и держать экран незачем. */
 @Composable
-fun FocusLockScreen(app: String?, timer: TimerState?, onReturn: () -> Unit, onStop: () -> Unit, onOver: () -> Unit) {
+fun FocusLockScreen(app: String?, timer: TimerState?, onReturn: () -> Unit, onExit: () -> Unit, onOver: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val over by rememberUpdatedState(onOver)
     LaunchedEffect(timer) {
@@ -133,7 +133,7 @@ fun FocusLockScreen(app: String?, timer: TimerState?, onReturn: () -> Unit, onSt
             val done = Cycle.sessionMinutes(timer.startedAt, timer.plannedMinutes, now)
             PillButton(
                 if (done > 0) "Закончить и записать ${formatMinutes(done)}" else "Закончить фокус",
-                onStop,
+                onExit,
                 Modifier.fillMaxWidth(),
                 style = PillStyle.CARD,
                 height = 52.dp,

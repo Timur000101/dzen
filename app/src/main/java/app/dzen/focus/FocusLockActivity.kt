@@ -5,14 +5,18 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.dzen.MainActivity
 import app.dzen.container
 import app.dzen.nightWindow
+import app.dzen.ui.Quotes
+import app.dzen.ui.screens.FocusExitScreen
 import app.dzen.ui.screens.FocusLockScreen
 import app.dzen.ui.theme.DzenTheme
 
@@ -30,17 +34,33 @@ class FocusLockActivity : ComponentActivity() {
         }
         setContent {
             val timer by container.prefs.timer.collectAsStateWithLifecycle()
+            // Номер фразы, если человек решил закончить фокус.
+            var exit by rememberSaveable { mutableStateOf<Int?>(null) }
+            val toDzen = {
+                startActivity(MainActivity.focusIntent(this))
+                finish()
+            }
             DzenTheme {
-                FocusLockScreen(
-                    app = blockedApp,
-                    timer = timer,
-                    onReturn = {
-                        startActivity(MainActivity.focusIntent(this))
-                        finish()
-                    },
-                    onStop = { container.focusTimer.finish(save = true) },
-                    onOver = ::finish,
-                )
+                val quote = exit
+                if (quote == null) {
+                    FocusLockScreen(
+                        app = blockedApp,
+                        timer = timer,
+                        onReturn = toDzen,
+                        onExit = { exit = container.prefs.nextQuote(Quotes.all.size) },
+                        onOver = ::finish,
+                    )
+                } else {
+                    BackHandler { exit = null }
+                    FocusExitScreen(
+                        quote = Quotes.all[quote],
+                        timer = timer,
+                        save = true,
+                        onReturn = toDzen,
+                        onStop = { container.focusTimer.finish(save = true) },
+                        onOver = ::finish,
+                    )
+                }
             }
         }
     }

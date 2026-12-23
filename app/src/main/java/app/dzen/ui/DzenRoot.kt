@@ -46,14 +46,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.dzen.data.TimerState
 import app.dzen.domain.Cycle
 import app.dzen.ui.screens.DayScreen
 import app.dzen.ui.screens.FocusAppsScreen
+import app.dzen.ui.screens.FocusExitScreen
 import app.dzen.ui.screens.FocusScreen
 import app.dzen.ui.screens.HabitsScreen
 import app.dzen.ui.screens.SettingsScreen
@@ -66,6 +69,7 @@ import kotlinx.coroutines.delay
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private const val FOCUS = "focus"
+private const val FOCUS_EXIT = "focus-exit/{quote}/{save}"
 
 private val tabs = listOf(
     Tab("day", "Сегодня", Lucide.Sun),
@@ -98,7 +102,28 @@ fun DzenRoot(focusRequests: Int) {
     ) { padding ->
         NavHost(nav, startDestination = "day") {
             composable("day") { DayScreen(vm, nav, padding) }
-            composable(FOCUS) { FocusScreen(vm, padding) }
+            composable(FOCUS) {
+                FocusScreen(vm, padding, onExit = { save ->
+                    // Второе касание во время перехода не должно открыть вторую фразу поверх первой.
+                    if (nav.currentDestination?.route == FOCUS) nav.navigate("focus-exit/${vm.nextQuote()}/$save")
+                })
+            }
+            composable(
+                FOCUS_EXIT,
+                arguments = listOf(navArgument("quote") { type = NavType.IntType }, navArgument("save") { type = NavType.BoolType }),
+            ) { exit ->
+                val save = exit.arguments?.getBoolean("save") ?: true
+                // Именно этот экран: если он уже закрывается, второй вызов не должен закрыть и «Фокус» под ним.
+                val close = { nav.popBackStack(FOCUS_EXIT, inclusive = true) }
+                FocusExitScreen(
+                    quote = Quotes.all[exit.arguments?.getInt("quote") ?: 0],
+                    timer = timer,
+                    save = save,
+                    onReturn = { close() },
+                    onStop = { vm.finishTimer(save) },
+                    onOver = { close() },
+                )
+            }
             composable("system") { SystemScreen(vm, padding) }
             composable("week") { WeekScreen(vm, nav, padding) }
             composable("habits") { HabitsScreen(vm, nav, padding) }

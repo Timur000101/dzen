@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.random.Random
 
 class CycleTest {
     private val today = LocalDate.of(2026, 12, 20)
@@ -447,5 +448,28 @@ class CycleTest {
     @Test
     fun `clock moved back does not extend the guard`() {
         assertFalse(Cycle.guardsFocus(timer(SessionKind.WORK), start - 60_000L))
+    }
+
+    @Test
+    fun `every quote is shown once before any repeats`() {
+        var seen = emptyList<Int>()
+        repeat(9) { seen = Cycle.nextQuote(seen, 9, Random(it)) }
+        assertEquals((0..8).toSet(), seen.toSet())
+        assertEquals(9, seen.size)
+    }
+
+    @Test
+    fun `new round of quotes does not start with the last one`() {
+        repeat(50) { seed ->
+            val next = Cycle.nextQuote(listOf(2, 0, 1), 3, Random(seed))
+            assertEquals(1, next.size)
+            assertTrue(next.single() in listOf(0, 2))
+        }
+        assertEquals(listOf(0), Cycle.nextQuote(listOf(0), 1))
+    }
+
+    @Test
+    fun `quotes removed from the list are forgotten`() {
+        assertEquals(listOf(0, 1), Cycle.nextQuote(listOf(7, 0), 2))
     }
 }
